@@ -1289,9 +1289,10 @@
         #nearby-fav-view { display: none; flex-direction: column; min-height: 0;
                            height: calc(100svh - 104px); max-height: 100%; }
         #nearby-fav-view.open { display: flex; }
-        /* 一覧の一段目（枠の一覧）。行は .nearby-item に枠の色の丸と件数と「›」を置く */
+        /* 一覧の一段目（枠の一覧）。行は .nearby-item に枠の色の丸と件数と「›」を置く。
+           高さは中身なり（行が少ないのに画面いっぱいまで伸びないように）。最大は二段目と同じ */
         #nearby-fav-groups-view { display: none; flex-direction: column; min-height: 0;
-                                  height: calc(100svh - 104px); max-height: 100%; }
+                                  max-height: min(100%, calc(100svh - 104px)); }
         #nearby-fav-groups-view.open { display: flex; }
         /* 枠の名前の編集ビュー。高さは一覧と同じに固定する（中身が8行だけでも、パネルが途中で切れて見えないように） */
         #nearby-fav-names-view { display: none; flex-direction: column; min-height: 0; touch-action: none;
