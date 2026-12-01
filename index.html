@@ -18,12 +18,12 @@
            本体が動き出す時点で window.maplibregl は必ず入っている（実測で確認）。
            本体自体を module にしないのは、押したときの振り分け役（data-on-click。この下の方）が
            名前で呼ぶ関数がモジュールスコープに閉じてグローバルから見えなくなるため。 */
-        import * as maplibregl from 'https://unpkg.com/maplibre-gl@6.7.0/dist/maplibre-gl.mjs';
+        import * as maplibregl from 'https://unpkg.com/maplibre-gl@6.20.0/dist/maplibre-gl.mjs';
         window.maplibregl = maplibregl;
     </script>
     <!-- Plus Code の解析。unpkg の最新（1.0.3）は末尾の exports で例外を投げるため、直したものを自前で配る -->
     <script src="vendor/openlocationcode.js"></script>
-    <link href="https://unpkg.com/maplibre-gl@6.7.0/dist/maplibre-gl.css" rel="stylesheet" />
+    <link href="https://unpkg.com/maplibre-gl@6.20.0/dist/maplibre-gl.css" rel="stylesheet" />
     <!-- 大容量データ(data/castle/michi/manhole/pokemon/mhcard)は初回描画をブロックしないよう
          スクリプト内で非同期に動的読込する（表示中レイヤー優先＋背景取得）。小さな辞書のみ同期読込。 -->
     <script src="duplicate-stations.js"></script>
