@@ -43,6 +43,11 @@
         return Math.min(LAND_ZOOM_MAX, Math.max(LAND_ZOOM_MIN, z));
     }
 
+    /* 地名（place）へ飛ぶときの着地ズーム。駅が最初に現れる倍率（引いた側の限界）。
+       実機で駅（poi_transit_station・class=railway）を数えると z12.04 で75件、z11.79 で0件
+       （2026-12-02 実測）。タイルが整数ズームで切り替わるので境界は z12。 */
+    const PLACE_LAND_ZOOM = 12;
+
     function onResultClick(item) {
         if (trackingMode > 0) {
             trackingMode = 0;
@@ -51,10 +56,11 @@
         }
         clearSearch();
         // オブジェクトを選んだときは、対象を判別できる中でいちばん引いた倍率へ着地する（landingZoom）。
-        // 地名(place)は市区町村・町名の指し示しで、寄せる相手になる1点が無いので対象外にする。
+        // 地名(place)は市区町村・町名の指し示しで、寄せる相手になる1点が無いので、
+        // 駅が表示される最小の倍率（PLACE_LAND_ZOOM）まで引く。
         const zoom = item.type !== 'place'
             ? landingZoom(item.coords[0], item.coords[1])
-            : map.getZoom();
+            : PLACE_LAND_ZOOM;
         histSetPending(itemDisplayName(item), 'search', null, { coords: item.coords, zoom });
         map.easeTo({ center: item.coords, zoom, bearing: 0, pitch: 0, duration: 550, essential: true });
         if (item.type !== 'place') {
