@@ -5392,12 +5392,16 @@ map.on('zoomend', () => { isZooming = false; });
         return Math.min(LAND_ZOOM_MAX, Math.max(LAND_ZOOM_MIN, z));
     }
 
-    /* 地名（place）へ飛ぶときの着地ズーム。駅が最初に現れる倍率（引いた側の限界）。
+    /* 検索結果（地名・スポット）へ飛ぶときの着地ズーム。駅が最初に現れる倍率（引いた側の限界）。
        実機で駅（poi_transit_station・class=railway）を数えると z12.04 で75件、z11.79 で0件
        （2026-12-02 実測）。タイルが整数ズームで切り替わるので境界は z12。 */
-    const PLACE_LAND_ZOOM = 12;
+    const SEARCH_LAND_ZOOM = 12;
+    const SEARCH_SHEET_DELAY = 600;   // 移動の550msより後
 
-    function onResultClick(item) {
+    /* fromSearch: 検索ボックスの結果から来たときだけ true（searchJumpToItem）。
+       他の一覧（都道府県・お気に入り・ホテル駅など）も onResultClick を呼ぶので、
+       検索結果だけの挙動は引数で分ける。 */
+    function onResultClick(item, fromSearch) {
         if (trackingMode > 0) {
             trackingMode = 0;
             stopRafLoop();
@@ -5405,15 +5409,19 @@ map.on('zoomend', () => { isZooming = false; });
         }
         clearSearch();
         // オブジェクトを選んだときは、対象を判別できる中でいちばん引いた倍率へ着地する（landingZoom）。
-        // 地名(place)は市区町村・町名の指し示しで、寄せる相手になる1点が無いので、
-        // 駅が表示される最小の倍率（PLACE_LAND_ZOOM）まで引く。
-        const zoom = item.type !== 'place'
-            ? landingZoom(item.coords[0], item.coords[1])
-            : PLACE_LAND_ZOOM;
+        // 地名(place)は市区町村・町名の指し示しで、寄せる相手になる1点が無いので対象外にする。
+        // 検索結果から来たときは、地名もスポットも駅が表示される最小の倍率（SEARCH_LAND_ZOOM）まで引く。
+        const zoom = fromSearch ? SEARCH_LAND_ZOOM
+            : item.type !== 'place'
+                ? landingZoom(item.coords[0], item.coords[1])
+                : map.getZoom();
         histSetPending(itemDisplayName(item), 'search', null, { coords: item.coords, zoom });
         map.easeTo({ center: item.coords, zoom, bearing: 0, pitch: 0, duration: 550, essential: true });
         if (item.type !== 'place') {
-            setTimeout(() => showSheetForItem(item), 300);
+            /* 検索結果からは、移動（550ms）が終わってからシートを開く。移動の途中で開くと、
+               シートの寄せ直し（adjustMapForSheet の easeTo。ズームは指定しない）が移動を
+               打ち切り、着地ズームが途中の倍率（z16 から飛ぶと z12.49）で止まる。 */
+            setTimeout(() => showSheetForItem(item), fromSearch ? SEARCH_SHEET_DELAY : 300);
         }
     }
 
@@ -5447,9 +5455,9 @@ map.on('zoomend', () => { isZooming = false; });
             };
             saveListReturnCamera();
         }
-        onResultClick(item);
-        // onResultClick は 300ms 後に情報シートを開くので、その後に戻り導線を挿す
-        if (item.type !== 'place') setTimeout(injectSearchBackLink, 400);
+        onResultClick(item, true);
+        // onResultClick は SEARCH_SHEET_DELAY 後に情報シートを開くので、その後に戻り導線を挿す
+        if (item.type !== 'place') setTimeout(injectSearchBackLink, SEARCH_SHEET_DELAY + 100);
     }
 
     // 検索結果から来たときだけ、情報シートの先頭に戻り導線を挿す（周辺検索結果と同じ扱い）。
