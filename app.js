@@ -4124,6 +4124,11 @@ map.on('zoomend', () => { isZooming = false; });
                     map.setLayoutProperty(layer.id, 'symbol-sort-key', 200);
                     map.setLayoutProperty(layer.id, 'text-ignore-placement', false);
                     map.setLayoutProperty(layer.id, 'icon-ignore-placement', false);
+                    /* 道路名は日本語名だけにする（Liberty の定義はローマ字と併記）。
+                       シールドは道路番号(ref)を出すので置き換えない */
+                    if (!isShield && layer.layout && layer.layout['text-field']) {
+                        map.setLayoutProperty(layer.id, 'text-field', ['coalesce', ['get', 'name:ja'], ['get', 'name']]);
+                    }
                     /* シールドの3枚は ['<=', ['get','ref_length'], 6] で数値比較していて、
                        ref_length を持たない地物（東京駅周辺の transportation_name 854件中
                        611件）を評価するたびに「Expected value to be of type number, but
