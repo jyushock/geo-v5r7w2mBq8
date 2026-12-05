@@ -474,6 +474,7 @@ map.on('zoomend', () => { isZooming = false; });
                         zoom: map.getZoom(),
                         bearing: mode === 2 ? deviceHeading : 0,
                         pitch:   mode === 2 ? 70 : 0,
+                        padding: mode === 2 ? headingPadding() : NO_PADDING,
                         duration: 700,
                         essential: true
                     });
@@ -497,6 +498,7 @@ map.on('zoomend', () => { isZooming = false; });
                     zoom: map.getZoom(),
                     bearing: trackingMode === 2 ? deviceHeading : 0,
                     pitch: trackingMode === 2 ? 70 : 0,
+                    padding: trackingMode === 2 ? headingPadding() : NO_PADDING,
                     duration: 700,
                     essential: true
                 });
@@ -584,6 +586,7 @@ map.on('zoomend', () => { isZooming = false; });
                         zoom: Math.max(map.getZoom(), 15),
                         bearing: trackingMode === 2 ? (deviceHeading || 0) : 0,
                         pitch: trackingMode === 2 ? 70 : 0,
+                        padding: trackingMode === 2 ? headingPadding() : NO_PADDING,
                         duration: 800,
                         essential: true
                     });

@@ -154,6 +154,7 @@ let prevSetBearing = null;
 let prevSetLng     = null;
 let prevSetLat     = null;
 let prevSetPitch   = null;
+let prevSetTop     = null;
 
 /* LOCATION_SMOOTHER_BEGIN ― tests/location-smoother-sim.js がこの範囲を切り出して検証する。DOM・地図に依存させないこと */
 /* 現在地の推定と表示位置の計算
@@ -478,6 +479,27 @@ function ensureRafLoop() {
     rafId = requestAnimationFrame(locationRafLoop);
 }
 
+// --- 向き追従（モード2）の現在地の高さ ---
+/* モード2では現在地を中心より下（手前）に置いて、進む先を広く見せる。地図の中心は padding の内側の
+   中央になるので、置きたい高さが中央に来る上の余白を作る。余白は地図に残るため、行き先を指定する移動と
+   傾きを戻す移動には、指定が無ければ余白0を足して消す（利用者の指の操作から出る移動はそのまま） */
+const HEADING_HERE_AT = 0.72;   // 下部バーより上の範囲で、上端を0、下端を1としたときの現在地の高さ
+const NO_PADDING = { top: 0, bottom: 0, left: 0, right: 0 };
+
+function headingPadding() {
+    const height = map.getContainer().clientHeight;
+    const bar = document.getElementById('bottom-bar').offsetHeight;
+    return { ...NO_PADDING, top: Math.max(0, Math.round(2 * (height - bar) * HEADING_HERE_AT - height)) };
+}
+
+for (const name of ['easeTo', 'jumpTo']) {
+    const move = map[name].bind(map);
+    map[name] = (options, eventData) => {
+        const leaves = !eventData?.originalEvent && !options.padding && (options.center || options.pitch === 0);
+        return move(leaves && map.getPadding().top ? { ...options, padding: NO_PADDING } : options, eventData);
+    };
+}
+
 // 地図カメラの追従を始める（追従モードがオフのまま呼ばれたら何もしない。
 // 現在地への easeTo 中にドラッグで追従を解除した場合、moveend から遅れて呼ばれるため）
 function startRafLoop() {
@@ -493,5 +515,6 @@ function stopRafLoop() {
     prevSetLng     = null;
     prevSetLat     = null;
     prevSetPitch   = null;
+    prevSetTop     = null;
 }
 

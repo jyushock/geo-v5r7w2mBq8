@@ -267,11 +267,15 @@ function locationRafLoop(ts) {
         const bearingChanged = heading !== prevSetBearing;
         const posChanged     = rafLng !== prevSetLng || rafLat !== prevSetLat;
         const pitchChanged   = prevSetPitch !== 70;
-        if (posChanged || bearingChanged || pitchChanged) {
+        const padding        = headingPadding();
+        const padChanged     = padding.top !== prevSetTop;
+        if (posChanged || bearingChanged || pitchChanged || padChanged) {
             const cameraUpdate = {};
             if (posChanged)     { cameraUpdate.center  = [rafLng, rafLat]; prevSetLng = rafLng; prevSetLat = rafLat; }
             if (bearingChanged) { cameraUpdate.bearing = heading;           prevSetBearing = heading; }
             if (pitchChanged)   { cameraUpdate.pitch   = 70;                prevSetPitch = 70; }
+            cameraUpdate.padding = padding;
+            prevSetTop = padding.top;
             map.jumpTo(cameraUpdate);
         }
     } else if (following) {
