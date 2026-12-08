@@ -507039,7 +507039,7 @@ const castleData = {
         "category": "城",
         "prefecture": "熊本県",
         "url": "",
-        "address": "熊本県阿蘇市山田",
+        "address": "熊本県阿蘇市小倉字坪内",
         "shiroHbForm": "丘城",
         "shiroHbElevationM": 524,
         "shiroHbRelativeHeightM": 40,
