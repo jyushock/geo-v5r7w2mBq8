@@ -550,7 +550,7 @@ map.on('zoomend', () => { isZooming = false; });
 
         // watchPositionで常時位置監視（地図ロード後に開始）
         if (navigator.geolocation) {
-            navigator.geolocation.watchPosition((pos) => {
+            const onGeoPosition = (pos) => {
                 const accuracy = pos.coords.accuracy; // 水平誤差半径（メートル）
 
                 // GPS信頼性フィルタ：精度が低い場合は位置更新を無視
@@ -592,10 +592,41 @@ map.on('zoomend', () => { isZooming = false; });
                     });
                     map.once('moveend', startRafLoop);
                 }
-            }, (err) => {
-                console.warn('[GPS] エラー:', err.code, err.message);
-                alert('現在地が取得できませんでした。');
-            }, { enableHighAccuracy: true, maximumAge: 3000, timeout: 10000 });
+            };
+
+            /* 測位エラーの扱い。以前は種別を見ずに毎回 alert していた。watchPosition は timeout の
+               エラーを測位し直すたびに返すので、GPS が掴めない間（屋内・起動直後の Android）は
+               10秒ごとにダイアログが出続けていた。
+               ・許可の拒否（1）：待っても直らないので、1回だけ知らせて監視をやめる
+               ・測位不能（2）・タイムアウト（3）：高精度（GPS）が掴めないだけのことが多いので、
+                 まだ1度も測位できていなければ、低精度（ネットワーク測位）の監視へ切り替える
+               ・それでも駄目なら、1回だけトーストで知らせる（alert は使わない） */
+            let geoWatchId = null, geoLowAccuracy = false, geoNotified = false;
+            const startGeoWatch = () => {
+                if (geoWatchId !== null) navigator.geolocation.clearWatch(geoWatchId);
+                const opts = geoLowAccuracy
+                    ? { enableHighAccuracy: false, maximumAge: 10000, timeout: 30000 }
+                    : { enableHighAccuracy: true,  maximumAge: 3000,  timeout: 10000 };
+                geoWatchId = navigator.geolocation.watchPosition(onGeoPosition, onGeoError, opts);
+            };
+            const onGeoError = (err) => {
+                console.warn('[GPS] エラー:', err.code, err.message, geoLowAccuracy ? '(低精度)' : '(高精度)');
+                if (err.code === 1) {   // PERMISSION_DENIED
+                    if (geoWatchId !== null) { navigator.geolocation.clearWatch(geoWatchId); geoWatchId = null; }
+                    if (!geoNotified) {
+                        geoNotified = true;
+                        alert('現在地が取得できませんでした。端末とブラウザの位置情報の許可を確認してください。');
+                    }
+                    return;
+                }
+                if (currentLocation) return;   // 一度測位できていれば、一時的な失敗は無視して監視を続ける
+                if (!geoLowAccuracy) { geoLowAccuracy = true; startGeoWatch(); return; }
+                if (!geoNotified) {
+                    geoNotified = true;
+                    showToast('現在地が取得できませんでした。位置情報がオンか確認してください');
+                }
+            };
+            startGeoWatch();
         } else {
             alert('お使いのブラウザは現在地取得に対応していません。');
         }
