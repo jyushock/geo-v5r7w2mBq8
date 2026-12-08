@@ -365,7 +365,71 @@ function kinHtml() {
   return h + '</div>';
 }
 
+/* ---------- 全家検索 ----------
+   検索語があるときは、いま選んでいる家だけでなく全ての家から探して、家ごとにまとめて出す
+   （明智光秀のように、選んでいない家の人物を探すために家を切り替えて回らなくてよいように。2026-12-08）。
+   一致の判定は hit() をそのまま使う（検索語の見方を1か所に保つ）。
+   家の見出しを押すと、検索語を消してその家の一覧を開く。 */
+const SEARCH_ROW_CAP = 400;
+function searchHtml() {
+  const groups = [];
+  HOUSES.forEach(h => {
+    const rows = DATA.people.filter(p => p.house === h.key && hit(p));
+    // 当主は people に入っていないので、家の定義から名前で拾う
+    const lords = h.lords.filter(l => !DATA.people.some(p => p.house === h.key && p.t === l.t) &&
+      (nosp(l.n || l.t).includes(query) || nosp(l.t).includes(query)));
+    if (rows.length || lords.length) groups.push({ h, rows, lords });
+  });
+  groups.sort((a, b) => (b.rows.length + b.lords.length) - (a.rows.length + a.lords.length) ||
+    a.h.name.localeCompare(b.h.name, 'ja'));
+  let total = 0, shown = 0, html = '';
+  groups.forEach(g => {
+    total += g.rows.length + g.lords.length;
+    g.rows.sort((a, b) => (a.t24 ? 0 : 1) - (b.t24 ? 0 : 1) ||
+      (g.h.ranks.indexOf(a.rank) - g.h.ranks.indexOf(b.rank)) || (a.b || 9999) - (b.b || 9999) ||
+      a.n.localeCompare(b.n, 'ja'));
+  });
+  groups.forEach(g => {
+    const n = g.rows.length + g.lords.length;
+    let h = '<div class="lordblock"><div class="lordhead" data-house="' + esc(g.h.key) + '" style="cursor:pointer">' +
+      mon(g.h.crestImg) +
+      '<div><div class="nm">' + esc(g.h.name) + '</div><div class="sub">押すと、この家の一覧を開きます</div></div>' +
+      '<div class="cnt">' + n + '名</div></div><div class="lordbody"><section class="grp"><div class="body"><ul class="kids">';
+    g.lords.forEach(l => {
+      if (shown >= SEARCH_ROW_CAP) return;
+      shown++;
+      h += '<li class="node"><a class="row" href="https://ja.wikipedia.org/wiki/' + encodeURIComponent(l.t) +
+        '" target="_blank"><span class="nm">' + esc(l.n || l.t) + '</span><span class="kn">当主</span>' +
+        '<span class="yr">' + (l.b || '?') + '–' + (l.d || '?') + '</span></a></li>';
+    });
+    g.rows.forEach(p => {
+      if (shown >= SEARCH_ROW_CAP) return;
+      shown++;
+      const meta = [(p.clans || []).join('→'), p.rankTitle, p.rank].filter(Boolean).join('　');
+      h += '<li class="node"><a class="row" href="' + esc(p.u) + '" target="_blank" data-id="' + p.id + '">' +
+        mon(p.crest ? p.crest.img : null, null, 21, monLevel(p)) +
+        '<span class="nm">' + esc(p.n) + '</span>' +
+        (p.t24 && g.h.featuredShort ? '<span class="t24">' + esc(g.h.featuredShort) + '</span>' : '') +
+        (p.kuni ? '<span class="kn">' + esc(p.kuni) + '</span>' : '') +
+        '<span class="yr">' + (p.b || '?') + '–' + (p.d || '?') + '</span>' +
+        '<span class="meta">' + esc(meta) + '</span></a></li>';
+    });
+    html += h + '</ul></div></section></div></div>';
+  });
+  if (!groups.length) html = '<div class="note">どの家にも該当する人物がいません。</div>';
+  else if (total > shown) html += '<div class="note">一致が ' + total + '名あるため、先頭の ' + shown +
+    '名までを出しています。検索語を絞ってください。</div>';
+  return { html, total, houses: groups.length };
+}
+
 function render() {
+  if (query) {
+    const r = searchHtml();
+    document.getElementById('years').innerHTML = '';
+    document.getElementById('tree').innerHTML = r.html;
+    document.getElementById('stat').innerHTML = '全家検索　<b>' + r.houses + '家 ' + r.total + '名</b>';
+    return;
+  }
   memo = new Map(); showCache = new Map(); drawn.clear();
   KIDS = buildKids(isKin() ? 0 : year);
   const L = lordAt(year);
@@ -427,6 +491,14 @@ document.getElementById('years').addEventListener('click', e => {
   scrollTo(0, 0);
 });
 document.getElementById('tree').addEventListener('click', e => {
+  // 全家検索の結果で家の見出しを押したら、検索語を消してその家を開く
+  const hh = e.target.closest('[data-house]');
+  if (hh) {
+    const q = document.getElementById('q'); q.value = ''; query = '';
+    document.getElementById('house').value = hh.dataset.house;
+    setHouse(hh.dataset.house); setView(view); scrollTo(0, 0);
+    return;
+  }
   const tw = e.target.closest('[data-tw]');
   if (tw) {
     e.preventDefault();             // 開閉ボタンは行（リンク）の中にあるので、記事へ飛ばさない
