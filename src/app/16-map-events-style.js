@@ -550,7 +550,7 @@ map.on('zoomend', () => { isZooming = false; });
 
         // watchPositionで常時位置監視（地図ロード後に開始）
         if (navigator.geolocation) {
-            const onGeoPosition = (pos) => {
+            navigator.geolocation.watchPosition((pos) => {
                 const accuracy = pos.coords.accuracy; // 水平誤差半径（メートル）
 
                 // GPS信頼性フィルタ：精度が低い場合は位置更新を無視
@@ -592,44 +592,10 @@ map.on('zoomend', () => { isZooming = false; });
                     });
                     map.once('moveend', startRafLoop);
                 }
-            };
-
-            /* 測位の始め方とエラーの扱い。以前は種別を見ずに毎回 alert していた。watchPosition は
-               timeout のエラーを測位し直すたびに返すので、GPS が掴めない間（屋内・起動直後の Android）は
-               10秒ごとにダイアログが出続けていた。
-               ・高精度（GPS）と低精度（ネットワーク測位）の監視を同時に始める。GPS が掴めるまでの間も、
-                 低精度の位置が届き次第、現在地を出せる（順に切り替えると、最大40秒何も出ない）
-               ・精度の悪い位置は、現在地が一度決まったあとは onGeoPosition が捨てる
-               ・許可の拒否（1）：待っても直らないので、1回だけ alert で知らせて監視をやめる
-               ・それ以外のエラー：どちらの監視も失敗し、まだ現在地が無いときだけ、1回トーストで知らせる */
-            const geoOpts = [
-                { enableHighAccuracy: true,  maximumAge: 3000,  timeout: 10000 },
-                { enableHighAccuracy: false, maximumAge: 10000, timeout: 30000 }
-            ];
-            const geoWatchIds = [];
-            const geoFailed = [false, false];
-            let geoNotified = false;
-            const onGeoError = (i, err) => {
-                console.warn('[GPS] エラー:', err.code, err.message, geoOpts[i].enableHighAccuracy ? '(高精度)' : '(低精度)');
-                if (err.code === 1) {   // PERMISSION_DENIED
-                    geoWatchIds.forEach(id => navigator.geolocation.clearWatch(id));
-                    geoWatchIds.length = 0;
-                    if (!geoNotified) {
-                        geoNotified = true;
-                        alert('現在地が取得できませんでした。端末とブラウザの位置情報の許可を確認してください。');
-                    }
-                    return;
-                }
-                geoFailed[i] = true;
-                if (currentLocation || geoNotified || !geoFailed[0] || !geoFailed[1]) return;
-                geoNotified = true;
-                showToast('現在地が取得できませんでした。位置情報がオンか確認してください');
-            };
-            geoOpts.forEach((opts, i) => {
-                geoWatchIds.push(navigator.geolocation.watchPosition(
-                    (pos) => { geoFailed[i] = false; onGeoPosition(pos); },
-                    (err) => onGeoError(i, err), opts));
-            });
+            }, (err) => {
+                console.warn('[GPS] エラー:', err.code, err.message);
+                alert('現在地が取得できませんでした。');
+            }, { enableHighAccuracy: true, maximumAge: 3000, timeout: 10000 });
         } else {
             alert('お使いのブラウザは現在地取得に対応していません。');
         }
