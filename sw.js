@@ -13,7 +13,7 @@
  *   上げても、切り替わる前の1回は旧 Service Worker が古い app.js を返し得るので、
  *   HTML 側も古い app.js で壊れない形にしておく（index.html の #nearby-panel の max-height）。
  */
-const VERSION = 'v44';  // 版ごとに何を変えたかは git log -p sw.js で追う（v6〜v25 の一覧はここに書いていた）
+const VERSION = 'v45';  // 版ごとに何を変えたかは git log -p sw.js で追う（v6〜v25 の一覧はここに書いていた）
 const STATIC_CACHE  = `static-${VERSION}`;
 const RUNTIME_CACHE = `runtime-${VERSION}`;
 
@@ -86,6 +86,26 @@ self.addEventListener('fetch', (event) => {
 
     // タイル・API等は素通し（キャッシュしない）
     if (!isCacheable(request, url)) return;
+
+    /* 地図の本体 app.js はネットワーク優先（オフライン時だけキャッシュ）。
+       HTML と同じ版で揃うので、Service Worker が入れ替わっても画面を読み直す必要がない
+       （以前は stale-while-revalidate のため、デプロイ後の最初の1回は古い app.js で動き、
+        入れ替わりのたびに index.html 側が画面を読み直していた）。 */
+    const scopePath = new URL(self.registration.scope).pathname;
+    if (url.origin === self.location.origin && url.pathname === scopePath + 'app.js') {
+        event.respondWith((async () => {
+            const cache = await caches.open(RUNTIME_CACHE);
+            try {
+                const response = await fetch(request, { cache: 'no-cache' });
+                if (response && response.ok) cache.put(request, response.clone());
+                return response;
+            } catch (e) {
+                return (await cache.match(request)) || (await caches.match(request))
+                    || new Response('', { status: 504, statusText: 'offline' });
+            }
+        })());
+        return;
+    }
 
     // 静的資産/CDN: stale-while-revalidate
     event.respondWith((async () => {

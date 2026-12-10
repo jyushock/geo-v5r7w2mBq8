@@ -2610,28 +2610,9 @@
         window.addEventListener('load', () => {
             navigator.serviceWorker.register('sw.js').catch((e) => console.warn('[sw]', e));
         });
-        /* 新しいSWが制御を引き継いだら一度だけ再読込して最新資産に揃える。
-           ただし操作中に画面が作り直されないよう、再読込するのは次のときだけにする。
-             ・読み込み直後（起動時の入れ替わり）
-             ・背面にあるとき（見えていないので気付かれない）
-           放置後に触れた数秒後、SWの更新確認（最後の確認から24時間たつと、画面からの通信で走る）が
-             新しい版を見つけて入れ替わり、使っている最中に突然読み直されていた。
-           表示中に入れ替わったときは、背面へ回った時点まで待つ。 */
-        let swRefreshing = false;
-        const swPageStart = Date.now();
-        const swReload = () => {
-            if (swRefreshing) return;
-            swRefreshing = true;
-            window.location.reload();
-        };
-        let swPending = false;
-        navigator.serviceWorker.addEventListener('controllerchange', () => {
-            if (document.visibilityState === 'hidden' || Date.now() - swPageStart < 5000) swReload();
-            else swPending = true;
-        });
-        document.addEventListener('visibilitychange', () => {
-            if (swPending && document.visibilityState === 'hidden') swReload();
-        });
+        /* SW が入れ替わっても画面は読み直さない。app.js は sw.js がネットワーク優先で返すので、
+           HTML と同じ版で揃う。以前はここで controllerchange のたびに読み直しており、
+           放置後に触れた数秒後や、新しいタブを開いた数秒後に更新がかかる原因だった。 */
     }
 </script>
 </body>
