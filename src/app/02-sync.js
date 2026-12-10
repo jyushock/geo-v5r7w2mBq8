@@ -244,8 +244,7 @@
            復帰したときは画面を作り直さず、受け取ったことだけ知らせて次の起動に委ねる。 */
         if (reload && allowReload && !sessionStorage.getItem('syncReloaded')) {
             sessionStorage.setItem('syncReloaded', '1');
-            showToast('他の端末の設定を取り込んだので読み直します');
-            setTimeout(() => location.reload(), 1200);
+            location.reload();
         } else if (reloadShared && !allowReload) {
             showToast('他の端末で表示設定が変わりました。次に開き直したときに反映されます');
         }

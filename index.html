@@ -2622,12 +2622,7 @@
         const swReload = () => {
             if (swRefreshing) return;
             swRefreshing = true;
-            /* 何が起きたか分かるよう一言出してから読み直す（#app-toast は app.js と同じ要素） */
-            let t = document.getElementById('app-toast');
-            if (!t) { t = document.createElement('div'); t.id = 'app-toast'; document.body.appendChild(t); }
-            t.textContent = '新しい版に更新します';
-            t.classList.add('show');
-            setTimeout(() => window.location.reload(), 1200);
+            window.location.reload();
         };
         let swPending = false;
         navigator.serviceWorker.addEventListener('controllerchange', () => {

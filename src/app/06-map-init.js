@@ -54,8 +54,7 @@
             try { last = Number(sessionStorage.getItem('glLostReloadAt')) || 0; } catch (e) {}
             if (Date.now() - last < GL_RELOAD_MIN_GAP_MS) return;
             try { sessionStorage.setItem('glLostReloadAt', String(Date.now())); } catch (e) {}
-            showToast('地図の描画が失われたので読み直します');
-            setTimeout(() => location.reload(), 1200);
+            location.reload();
         }, GL_RESTORE_WAIT_MS);
     }
     map.on('webglcontextlost', () => { glLost = true; glRecoverIfStuck(); });
