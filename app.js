@@ -1118,38 +1118,6 @@
     });
     map.addControl(new maplibregl.AttributionControl({ compact: true }), 'bottom-right');
 
-    /* WebGL の文脈を失ったまま戻らないときの立て直し。
-       背面でしばらく放っておくと、ブラウザが GPU の資源を回収して文脈を失わせることがある。
-       maplibre（6.7.0 と 6.20.0 で確認）は webglcontextlost でスタイルを退避して破棄し、webglcontextrestored で
-       戻す作りだが、restored を出すかどうかはブラウザ次第で、来なければ地図は消えたまま
-       （ボタン類だけが残る真っ白な画面）になり、アプリを起動し直すしかなくなる。
-       WEBGL_lose_context で失わせて restoreContext を呼ばない状態を作ると、この画面を再現できる
-       （2026-12-01 に実測。restoreContext を呼べば maplibre が自力で元通りに戻すことも確認。6.20.0 でも同じ）。
-       そこで、画面が前に出ているのに一定時間たっても戻らないときは、ページを読み直す。
-       地図の位置は moveend のたびに保存しているので、読み直しても同じ場所に戻る。
-       読み直しの直後にまた失った場合に繰り返さないよう、1分は間を空ける。 */
-    const GL_RESTORE_WAIT_MS = 3000;
-    const GL_RELOAD_MIN_GAP_MS = 60000;
-    let glLost = false, glRestoreTimer = null;
-    function glRecoverIfStuck() {
-        clearTimeout(glRestoreTimer);
-        glRestoreTimer = null;
-        if (!glLost || document.visibilityState !== 'visible') return;
-        glRestoreTimer = setTimeout(() => {
-            glRestoreTimer = null;
-            if (!glLost || document.visibilityState !== 'visible') return;
-            let last = 0;
-            try { last = Number(sessionStorage.getItem('glLostReloadAt')) || 0; } catch (e) {}
-            if (Date.now() - last < GL_RELOAD_MIN_GAP_MS) return;
-            try { sessionStorage.setItem('glLostReloadAt', String(Date.now())); } catch (e) {}
-            location.reload();
-        }, GL_RESTORE_WAIT_MS);
-    }
-    map.on('webglcontextlost', () => { glLost = true; glRecoverIfStuck(); });
-    map.on('webglcontextrestored', () => { glLost = false; glRecoverIfStuck(); });
-    document.addEventListener('visibilitychange', glRecoverIfStuck);
-    window.addEventListener('pageshow', glRecoverIfStuck);
-
     /* スプライトに無いアイコンの肩代わり。Liberty のスプライト264個に対し、
        実際に配信される POI の class のうち26種（日本の z14 9枚で4,748件、うち名前あり
        2,405件。最多は office の2,027件）にアイコンが無い。放っておくと文字だけが並び、
