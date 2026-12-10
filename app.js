@@ -298,11 +298,44 @@
            復帰したときは画面を作り直さず、受け取ったことだけ知らせて次の起動に委ねる。 */
         if (reload && allowReload && !sessionStorage.getItem('syncReloaded')) {
             sessionStorage.setItem('syncReloaded', '1');
-            location.reload();
+            syncAskReload();
         } else if (reloadShared && !allowReload) {
             showToast('他の端末で表示設定が変わりました。次に開き直したときに反映されます');
         }
         return reload;
+    }
+
+    /* 他の端末の設定を取り込んだとき、読み直して反映するかを尋ねる。
+       勝手に読み直すと、開いた数秒後に画面が切り替わる「謎の更新」に見えるため。
+       「更新」を押したときだけ読み直す。「キャンセル」なら今の画面のまま使い、
+       取り込んだ設定は次に開き直したときから効く。 */
+    function syncAskReload() {
+        if (document.getElementById('sync-reload-dlg')) return;
+        const back = document.createElement('div');
+        back.id = 'sync-reload-dlg';
+        back.style.cssText = 'position:fixed;inset:0;z-index:10001;background:rgba(0,0,0,.4);'
+            + 'display:flex;align-items:center;justify-content:center;';
+        const box = document.createElement('div');
+        box.style.cssText = 'background:#fff;border-radius:14px;padding:20px 18px 16px;width:86vw;max-width:320px;'
+            + 'box-sizing:border-box;box-shadow:0 8px 28px rgba(0,0,0,.28);';
+        const msg = document.createElement('p');
+        msg.textContent = '他の端末の設定を取り込みました。反映するには更新が必要です。';
+        msg.style.cssText = 'margin:0 0 16px;font-size:14px;line-height:1.6;color:#333;';
+        const row = document.createElement('div');
+        row.style.cssText = 'display:flex;gap:8px;';
+        const cancel = document.createElement('button');
+        cancel.className = 'fxp-btn sub';
+        cancel.textContent = 'キャンセル';
+        const ok = document.createElement('button');
+        ok.className = 'fxp-btn primary';
+        ok.textContent = '更新';
+        [cancel, ok].forEach(b => { b.style.flex = '1'; b.style.height = '40px'; });
+        cancel.addEventListener('click', () => back.remove());
+        ok.addEventListener('click', () => location.reload());
+        row.append(cancel, ok);
+        box.append(msg, row);
+        back.append(box);
+        document.body.append(back);
     }
 
     /* サーバーのお気に入りを項目ごとに混ぜる。at が新しいほうを採る。
