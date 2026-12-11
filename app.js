@@ -298,40 +298,36 @@
            復帰したときは画面を作り直さず、受け取ったことだけ知らせて次の起動に委ねる。 */
         if (reload && allowReload && !sessionStorage.getItem('syncReloaded')) {
             sessionStorage.setItem('syncReloaded', '1');
-            syncAskReload();
+            syncShowReloadBar();
         } else if (reloadShared && !allowReload && !quiet) {
-            syncAskReload();   // quiet: 参加（join）は直後に自分で読み直すので出さない
+            syncShowReloadBar();   // quiet: 参加（join）は直後に自分で読み直すので出さない
         }
         return reload;
     }
 
-    /* 他の端末の設定を取り込んだとき、読み直して反映するかを尋ねる。
-       勝手に読み直すと、開いた数秒後に画面が切り替わる「謎の更新」に見えるため。
-       「更新」を押したときだけ読み直す。閉じる手段は置かず、押されるまで残す
-       （手動で再起動させる手間をなくすため）。 */
-    function syncAskReload() {
-        if (document.getElementById('sync-reload-dlg')) return;
-        const back = document.createElement('div');
-        back.id = 'sync-reload-dlg';
-        back.style.cssText = 'position:fixed;inset:0;z-index:10001;background:rgba(0,0,0,.4);'
-            + 'display:flex;align-items:center;justify-content:center;';
-        const box = document.createElement('div');
-        box.style.cssText = 'background:#fff;border-radius:14px;padding:20px 18px 16px;width:86vw;max-width:320px;'
-            + 'box-sizing:border-box;box-shadow:0 8px 28px rgba(0,0,0,.28);';
-        const msg = document.createElement('p');
-        msg.textContent = '他の端末の設定を取り込みました。反映するには更新が必要です。';
-        msg.style.cssText = 'margin:0 0 16px;font-size:14px;line-height:1.6;color:#333;';
-        const row = document.createElement('div');
-        row.style.cssText = 'display:flex;gap:8px;';
+    /* 他の端末の設定が届いたことを、画面下部のバーで知らせる（起動直後も復帰時も同じ見た目）。
+       勝手に読み直すと開いた数秒後に画面が切り替わる「謎の更新」に見えるため、
+       「更新」を押したときだけ読み直す。操作中の画面を塞がないようモーダルにはせず、
+       押されるまで出したままにする（手動でアプリを開き直さなくて済むように）。 */
+    function syncShowReloadBar() {
+        if (document.getElementById('sync-reload-bar')) return;
+        const bar = document.createElement('div');
+        bar.id = 'sync-reload-bar';
+        bar.style.cssText = 'position:fixed;left:12px;'
+            + 'bottom:calc(72px + env(safe-area-inset-bottom,0px));z-index:10000;'
+            + 'width:max-content;max-width:calc(100vw - 84px);box-sizing:border-box;'
+            + 'display:flex;align-items:center;gap:12px;background:#fff;color:#333;'
+            + 'font-size:13px;line-height:1.5;padding:8px 8px 8px 14px;border-radius:10px;'
+            + 'border:1px solid #e0e0e0;box-shadow:0 4px 16px rgba(0,0,0,.18);';
+        const msg = document.createElement('span');
+        msg.textContent = '他の端末で設定が変わりました';
         const ok = document.createElement('button');
         ok.className = 'fxp-btn primary';
         ok.textContent = '更新';
-        [ok].forEach(b => { b.style.flex = '1'; b.style.height = '40px'; });
+        ok.style.cssText = 'height:34px;padding:0 16px;flex:none;';
         ok.addEventListener('click', () => location.reload());
-        row.append(ok);
-        box.append(msg, row);
-        back.append(box);
-        document.body.append(back);
+        bar.append(msg, ok);
+        document.body.append(bar);
     }
 
     /* サーバーのお気に入りを項目ごとに混ぜる。at が新しいほうを採る。
