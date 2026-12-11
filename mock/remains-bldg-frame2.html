@@ -1,0 +1,1765 @@
+<!DOCTYPE html>
+<html lang="ja"><head><base href="../"><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>mock frame</title>
+<style>
+        :root {
+            /* オブジェクト種別アイコン（地図・検索結果・周辺検索・移動履歴で共通） */
+            --obj-icon-circle: 28px;
+            --obj-icon-inner: 25px;
+            /* マンホール以外の丸形オブジェクト（お城・食べログ）は比率100% */
+            --obj-icon-inner-full: 28px;
+            /* 道の駅の角丸四角。正方形は同じ寸法だと丸より大きく見えるので丸の28pxより小さくする
+               （地図の MICHI_PLATE_PX と同じ値） */
+            --obj-icon-square: 26px;
+            /* マンホールカードのカード枠（地図のmhcard-icon: 56x72px画像をpixelRatio2で読込んだ実寸と同じ） */
+            --mhcard-w: 28px;
+            --mhcard-h: 36px;
+            /* カードに重ねるマンホールバッジ。カード幅28pxに対し80% */
+            --mhcard-badge: 22.4px;
+            /* 現在地・ナビ・GoogleMapボタン・距離・検索スピナー・履歴の「現在地」タグ。
+               100名城のピン（CASTLE_MEIJO_COLOR）と同じ値だが意味が違うので分けてある。
+               片方の色を変えるときにもう片方を巻き込まないため、値が同じでも統合しないこと。 */
+            --ui-blue: #4285F4;
+            /* お気に入りの8枠の色。枠に意味は持たせず（名前は設定でユーザーが付ける）、
+               色は枠の番号の代わりなので名前を変えても動かさない。
+               1〜4: 既存の地図の色（食べログ #FFAA00 / ポケふた #FBBC04 / マンホール系 #B87333 /
+               道の駅 #0B499D / 城 #8A8A8A・#4285F4・#EA4335 / 選択リング #546E7A）と
+               いちばん近い組でも CIEDE2000 で 16.3 離れている。4色どうしの最小は 27.9。
+               計算値は mock/fav-badge-preview.html の「7. 色の裏付け」に残してある。
+               5〜8: 2026-11-26 に足した色。CIEDE2000 は大きな色の面どうしの式で、15px のバッジでは
+               暗い色どうしが見分けにくい（深緑と黒は計算上 31.1 離れていても似て見えた）ので、
+               計算ではなく、地図に1〜8を横一列に並べた画面を見比べて決めた（mock/fav8-preview.html の 4.。案Cの7を淡いピンクにしたもの）。
+               白文字のコントラストが足りない #7CB342・#00BCD4・#FF80AB は、その上の文字を黒にする（app.js の FAV_FG）。 */
+            --fav1: #E91E63;
+            --fav2: #7B1FA2;
+            --fav3: #00897B;
+            --fav4: #7CB342;
+            --fav5: #880E4F;   /* ワイン */
+            --fav6: #00BCD4;   /* シアン */
+            --fav7: #FF80AB;   /* 淡いピンク */
+            --fav8: #212121;   /* 黒 */
+        }
+        body { margin: 0; padding: 0; -webkit-user-select: none; user-select: none; -webkit-touch-callout: none; }
+        /* ドロワーの下スワイプがドキュメントのオーバースクロール（iOSのバウンス）に化けるのを防ぐ保険。
+           Safari16+/Chrome63-143 は「スクロール可能なオーバーフローを持たないコンテナには効かない」
+           部分実装のため、これだけでは塞ぎ切れない。各ドロワーの非スクロール領域の
+           touch-action:none と、スクロール領域の watchScrollerTouchAction と併せて塞ぐ。 */
+        html, body { overscroll-behavior: none; }
+        #map { position: absolute; top: 0; bottom: 0; width: 100%; }
+        .current-location-dot {
+            width: 16px; height: 16px;
+            background: var(--ui-blue);
+            border: 3px solid white;
+            border-radius: 50%;
+            box-shadow: 0 0 6px rgba(0,0,0,0.3);
+            position: relative;
+            will-change: transform;
+            -webkit-backface-visibility: hidden;
+            backface-visibility: hidden;
+            transition: width 0.3s ease, height 0.3s ease, background-color 0.3s ease,
+                        border-width 0.3s ease, border-color 0.3s ease, box-shadow 0.3s ease;
+        }
+        .current-location-dot::before {
+            content: '';
+            position: absolute;
+            top: 50%; left: 50%;
+            width: 0; height: 0;
+            border-left: 20px solid transparent;
+            border-right: 20px solid transparent;
+            border-top: 32px solid rgba(68, 131, 238, 0.35);
+            border-radius: 50%;
+            transform-origin: 50% 100%;
+            transform: translate(-50%, -100%) rotate(var(--heading, 0deg));
+            opacity: 0;
+            /* 向きは JS が毎フレーム平滑化して渡すので transform には transition を付けない
+               （毎フレーム遷移がやり直しになって遅れ、±180度をまたぐと逆回りに一周する） */
+            transition: opacity 0.3s;
+            will-change: transform;
+        }
+        .current-location-dot.heading-active::before { opacity: 1; }
+        .current-location-dot::after {
+            content: '';
+            position: absolute;
+            top: 50%; left: 50%;
+            transform: translate(-50%, -50%);
+            width: 16px; height: 16px;
+            background: rgba(66, 133, 244, 0.4);
+            border-radius: 50%;
+            animation: none;
+        }
+        .current-location-dot.tracking::after {
+            animation: gps-pulse 2s ease-out infinite;
+        }
+        /* ── ナビモード（向き追従）: 白丸＋青矢印 ── */
+        .current-location-dot.nav-mode {
+            width: 32px; height: 32px;
+            background: white;
+            border: none;
+            box-shadow: 0 3px 14px rgba(0,0,0,0.32);
+        }
+        .current-location-dot.nav-mode::before {
+            width: 21px; height: 21px;
+            background: var(--ui-blue);
+            clip-path: polygon(50% 0%, 80% 100%, 50% 76%, 20% 100%);
+            border-left: none; border-right: none; border-top: none;
+            border-radius: 0;
+            transform-origin: 50% 50%;
+            transform: translate(-50%, -50%) rotate(0deg);
+            transition: none;
+            opacity: 1;
+        }
+        .current-location-dot.nav-mode::after { display: none; }
+        @keyframes gps-pulse {
+            0%   { transform: translate(-50%, -50%) scale(1); opacity: 0.8; }
+            100% { transform: translate(-50%, -50%) scale(3.5); opacity: 0; }
+        }
+        @keyframes spin {
+            to { transform: rotate(360deg); }
+        }
+        @keyframes pinPulse {
+            0%   { transform: translate(-50%,-50%) scale(0.2); opacity: 1; }
+            100% { transform: translate(-50%,-50%) scale(4); opacity: 0; }
+        }
+        .search-pin-pulse {
+            position: absolute; top: 0; left: 50%;
+            transform: translate(-50%, -50%);
+            width: 56px; height: 56px;
+            border-radius: 50%;
+            background: rgba(244,67,54,0.4);
+            animation: pinPulse 1s ease-out 1;
+            pointer-events: none;
+        }
+@keyframes originFlash {
+            0%   { background: rgba(244,67,54,0.25); }
+            100% { background: #f9f9f9; }
+        }
+        #nearby-search-origin.flash { animation: originFlash 0.7s ease-out; }
+        /* ズーム＋移動履歴ボタン（縦カプセル） */
+        #zoom-btn-wrap {
+            position: fixed;
+            right: 10px;
+            bottom: 90px;
+            z-index: 200;
+            display: flex;
+            flex-direction: column;
+            background-color: rgba(255, 255, 255, 0.7);
+            border-radius: 24px;
+            box-shadow: 0 1px 4px rgba(0,0,0,0.2);
+            overflow: hidden;
+            touch-action: manipulation; /* iOSでのダブルタップズームを無効化 */
+        }
+        #toggle-layers-btn-wrap {
+            position: fixed;
+            top: 10px; /* 右上に配置 */
+            right: 10px;
+            z-index: 200;
+            display: flex;
+            flex-direction: column;
+            gap: 8px;
+        }
+        #north-reset-btn {
+            width: 48px;
+            height: 48px;
+            background-color: rgba(255, 255, 255, 0.7);
+            border: none;
+            border-radius: 50%;
+            box-shadow: 0 1px 4px rgba(0,0,0,0.2);
+            cursor: pointer;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            padding: 0;
+            color: #333;
+            /* 中身は「N」の一文字。地図の上に常時出るので、読める大きさを保ちつつ主張は抑える */
+            font-size: 18px; font-weight: 800; letter-spacing: .5px; font-family: sans-serif;
+        }
+        #north-reset-btn:hover { background-color: rgba(255,255,255,1); }
+        /* ボタンの共通スタイル */
+        #toggle-layers-btn {
+            width: 48px;
+            height: 48px;
+            background-color: rgba(255, 255, 255, 0.7);
+            border: none;
+            border-radius: 50%;
+            box-shadow: 0 1px 4px rgba(0,0,0,0.2);
+            cursor: pointer;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            padding: 0;
+            color: #333;
+            touch-action: manipulation;
+        }
+        #toggle-layers-btn:hover { background-color: rgba(255, 255, 255, 1); }
+        #toggle-layers-btn.pressed,
+        #toggle-layers-btn:active  { background-color: rgba(180, 180, 180, 0.9); }
+
+        /* カプセル内の各ボタン（＋－の2段に復帰） */
+        #zoom-in-btn, #zoom-out-btn {
+            width: 48px;
+            height: 48px;
+            background-color: transparent;
+            border: none;
+            border-radius: 0;
+            box-shadow: none;
+            cursor: pointer;
+            font-size: 24px;
+            color: #333;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            padding: 0;
+            touch-action: manipulation;
+            -webkit-user-select: none;
+            user-select: none;
+            -webkit-touch-callout: none;
+        }
+        #zoom-in-btn {
+            border-bottom: 1px solid rgba(0, 0, 0, 0.15);
+        }
+        #zoom-in-btn:active, #zoom-out-btn:active {
+            background-color: rgba(0, 0, 0, 0.08);
+        }
+
+        /* 移動履歴ボタン（目隠し／北リセットと同仕様の丸ボタンとして独立配置） */
+        #hist-nav-btn {
+            position: fixed;
+            right: 10px;
+            bottom: 202px; /* ズームカプセル上端(90+96)+16pxのgap */
+            z-index: 200;
+            width: 48px;
+            height: 48px;
+            background-color: rgba(255, 255, 255, 0.7);
+            border: none;
+            border-radius: 50%;
+            box-shadow: 0 1px 4px rgba(0,0,0,0.2);
+            cursor: pointer;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            padding: 0;
+            color: #333;
+            touch-action: manipulation;
+            -webkit-user-select: none;
+            user-select: none;
+            -webkit-touch-callout: none;
+        }
+        #hist-nav-btn:hover:not(:disabled) { background-color: rgba(255,255,255,1); }
+        #hist-nav-btn:active:not(:disabled) { background-color: rgba(180, 180, 180, 0.9); }
+        #hist-nav-btn:disabled { color: #c5c5c5; cursor: default; }
+
+        /* 移動履歴リストポップアップ（丸ボタン長押しで表示） */
+        #hist-list-popup {
+            display: none;
+            position: fixed;
+            right: 10px;
+            bottom: 258px; /* 丸ボタン上端(202+48)+8px */
+            z-index: 250;
+            width: 220px;
+            background: #fff;
+            border-radius: 12px;
+            box-shadow: 0 4px 16px rgba(0,0,0,0.3);
+            font-family: sans-serif;
+        }
+        #hist-list-popup .hist-hdr { font-size: 11px; color: #888; font-weight: bold; padding: 8px 12px 4px; }
+        #hist-list-popup .hist-item { display: flex; align-items: center; gap: 8px; padding: 9px 12px; border-top: 1px solid #f2f2f2; cursor: pointer; }
+        #hist-list-popup .hist-item:last-child { border-radius: 0 0 12px 12px; }
+        #hist-list-popup .hist-item:hover { background: #f9f9f9; }
+        #hist-list-popup .hist-item.hist-cur { background: #f5f8ff; cursor: default; }
+        #hist-list-popup .hist-item.hist-future { opacity: 0.55; }
+        #hist-list-popup .hist-cur-tag { color: var(--ui-blue); font-weight: normal; }
+        #hist-list-popup .hist-ico { font-size: 14px; flex-shrink: 0; }
+        #hist-list-popup .hist-ico-type { width: var(--obj-icon-circle); height: var(--obj-icon-circle); border-radius: 50%; display: flex; align-items: center; justify-content: center; font-size: 11px; color: white; flex-shrink: 0; }
+        #hist-list-popup .hist-ico-type img { width: var(--obj-icon-inner); height: var(--obj-icon-inner); object-fit: contain; filter: brightness(0) invert(1); }
+        #hist-list-popup .hist-ico-type img.icon-full { width: var(--obj-icon-inner-full); height: var(--obj-icon-inner-full); }
+        #hist-list-popup .hist-ico-cause { width: var(--obj-icon-circle); height: var(--obj-icon-circle); border-radius: 50%; display: flex; align-items: center; justify-content: center; flex-shrink: 0; overflow: hidden; }
+        #hist-list-popup .hist-ico-cause svg { width: var(--obj-icon-inner); height: var(--obj-icon-inner); }
+        #hist-list-popup .hist-ico-cause img { width: var(--obj-icon-inner); height: var(--obj-icon-inner); object-fit: contain; }
+        #hist-list-popup .hist-ico-mhcard { position: relative; width: var(--mhcard-w); height: var(--mhcard-h); flex-shrink: 0; background: #e2ddd4; border-radius: 6px; overflow: hidden; }
+        #hist-list-popup .hist-ico-mhcard-main { width: 100%; height: 100%; object-fit: contain; display: block; }
+        #hist-list-popup .hist-ico-mhcard-overlay { position: absolute; top: 50%; left: 50%; transform: translate(-50%,-50%); width: var(--mhcard-badge); height: var(--mhcard-badge); filter: brightness(0) invert(1); pointer-events: none; }
+        #hist-list-popup .hist-txt { flex: 1; min-width: 0; }
+        #hist-list-popup .hist-name { font-size: 12px; font-weight: bold; color: #333; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+        #hist-list-popup .hist-meta { font-size: 10px; color: #999; margin-top: 1px; }
+        #hist-list-popup::after {
+            content: ''; position: absolute; bottom: -6px; right: 28px; width: 12px; height: 12px;
+            background: #fff; transform: rotate(45deg); box-shadow: 3px 3px 6px rgba(0,0,0,0.08);
+        }
+        .hamburger-icon {
+            display: flex; flex-direction: column; gap: 4px;
+            width: 18px;
+        }
+        .hamburger-icon::before, .hamburger-icon::after,
+        #nearby-btn .hamburger-icon {
+            content: '';
+        }
+        #nearby-btn {
+            width: 54px; height: 52px;
+            background: white;
+            border: none;
+            border-left: 2px solid #e0e0e0;
+            border-radius: 0;
+            box-shadow: none;
+            box-sizing: border-box;
+            cursor: pointer;
+            display: flex; align-items: center; justify-content: center;
+            flex-shrink: 0;
+            color: #555;
+        }
+        #nearby-btn:hover { background: #f5f5f5; }
+        #geolocate-btn {
+            width: 54px; height: 52px;
+            background: white;
+            border: none;
+            border-left: 2px solid #e0e0e0;
+            border-radius: 0;
+            box-shadow: none;
+            box-sizing: border-box;
+            cursor: pointer;
+            display: flex; align-items: center; justify-content: center;
+            flex-shrink: 0;
+            color: #555;
+            touch-action: manipulation;
+        }
+        #geolocate-btn:hover { background: #f5f5f5; }
+        #geolocate-btn.geolocate-active {
+            background: var(--ui-blue);
+            color: white;
+        }
+        #nearby-btn .hamburger-icon,
+        #nearby-close-btn .hamburger-icon {
+            display: flex; flex-direction: column; gap: 4px; width: 18px;
+        }
+        #nearby-btn .hamburger-icon::before,
+        #nearby-close-btn .hamburger-icon::before {
+            content: ''; display: block; width: 18px; height: 2px;
+            background: #333; border-radius: 1px;
+            box-shadow: 0 6px 0 #333, 0 12px 0 #333;
+        }
+        .nearby-filter-row {
+            display: flex; align-items: center;
+            padding: 8px 12px; gap: 8px;
+        }
+        /* テキスト表示・メニュー表示のチェックボックス。
+           オブジェクト表示は文字ではなくアイコンの行（.objf-item）で出すので、ここは使わない */
+        .filter-chip {
+            display: flex; align-items: center; justify-content: center; gap: 3px;
+            font-size: 11px; color: #333; background: #f5f5f5;
+            border-radius: 20px; padding: 8px 4px;
+            border: 0.5px solid #e0e0e0; cursor: pointer;
+            white-space: nowrap;
+        }
+        .filter-chip input { width: 11px; height: 11px; margin: 0; }
+        /* ══ オブジェクト情報シート（下から出る。旧ポップアップの置き換え） ══
+           レイアウト: タイトル行（バッジ左＋名前） / 写真128px＋テキスト横並び / ボタン3行
+           ボタン行は flex で等分するため、個数が変わっても空きセルが出ない。
+
+           --sheet-base: 開いているときの bottom。下部バー（検索欄・メニュー）を隠さず、
+           その上に載せる（GoogleMapのタブとシートの関係と同じ）。0 でないシートはこれだけで、
+           enableSheetSwipeClose と openObjSheet はこの値を読んで引きずり位置を決める。
+           値は #bottom-bar の height と揃える。
+
+           max-height: 下部バー52pxに加えて地図を160px残す。160pxは adjustMapForSheet が
+           既に使っている「可視域は最低160px残す」と同じ基準。iPhone SE3(667px)で455pxとなり、
+           本文が2行clampされた通常時（実測で最大402px）は制限に掛からない。
+           clampを展開して超えた分は #obj-sheet-body 側がスクロールする。 */
+        #obj-sheet {
+            --sheet-base: 52px;
+            position: fixed; bottom: -100%; left: 0; right: 0;
+            background: #fff; border-radius: 16px 16px 0 0;
+            box-shadow: 0 -4px 16px rgba(0,0,0,0.18);
+            z-index: 310; transition: bottom 0.28s ease;
+            max-height: calc(100svh - var(--sheet-base) - 160px); display: flex; flex-direction: column;
+            font-family: sans-serif;
+        }
+        /* 閉じるボタン(24px)がヘッダー内に収まる高さを確保し、本文と重ならないようにする */
+        #obj-sheet-header { position: relative; padding: 8px 14px 4px; min-height: 24px;
+                            box-sizing: border-box; flex-shrink: 0; cursor: grab; touch-action: none; }
+        /* 高さ6pxは、上端の色ライン（#obj-sheet-favline の 8px）に対して細く見えない値。
+           ラインを 5px→8px にしたのに合わせて 4px→6px にしてある（どちらも1.5倍）。
+           ヘッダーの高さ（お気に入り無し24px / 有り30px）は min-height が決めるので、
+           太くしても本文の位置は動かない（無し: 8+6+4=18px、有り: 18+6+4=28px でどちらも min 以下）。 */
+        #obj-sheet-header .os-handle { width: 36px; height: 6px; background: #ccc; border-radius: 3px; margin: 0 auto; }
+        /* font-size は隣の★（19px）と字面の大きさを揃えた値。×(U+00D7)は同じ文字サイズだと
+           ★(U+2605)より小さく見える（Windows実測: ★19px の字面 16×13px に対し ×20px は 12×11px）。
+           ×24px で字面 14×14px となり、★とほぼ同じ大きさになる。
+           top は★と同じ値にする。字面の中心は行ボックス上端から★が 2(padding)+11.0、
+           ×24px が 13.0 で一致するため、同じ top で字面の中心が揃う。 */
+        #obj-sheet-close {
+            position: absolute; top: 0; right: 8px;
+            background: none; border: none; font-size: 24px; color: #bbb;
+            cursor: pointer; padding: 0 6px; line-height: 1;
+        }
+        /* overscroll-behavior-y: 最上部からさらに下へ引いたとき、スクロールを外側へ波及させない。
+           下スワイプで閉じる判定（enableSheetSwipeClose）をブラウザのオーバースクロールに奪われないため。 */
+        #obj-sheet-body { overflow-y: auto; overscroll-behavior-y: contain; touch-action: pan-y; padding: 0 14px 14px; }   /* 内容幅 = 画面幅 - 28px */
+        .os-title { display: flex; align-items: center; gap: 5px; margin-bottom: 3px; min-width: 0; }
+        /* タイトルの上に独立して置くバッジ（食べログの部門）。名前の左に置くと店名が押されるため */
+        .os-badge-row { display: flex; gap: 5px; margin-bottom: 3px; }
+        /* 長い名前（食べログの店名など）は2行で省略する。
+           長押しでコピーする操作を割り当てているので、iOSの文字選択メニューが
+           割り込まないよう callout と選択を止める */
+        .os-name { font-size: 15px; font-weight: bold; min-width: 0; overflow: hidden;
+                   display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2;
+                   -webkit-touch-callout: none; -webkit-user-select: none; user-select: none; }
+        /* 長押しが成立した合図。指を離した時点でコピーするので、離すまでの目印になる */
+        .os-name.os-name-copying { background: #fff3c4; border-radius: 3px; }
+        .os-row { display: flex; gap: 10px; margin-top: 5px; align-items: flex-start; }
+        .os-meta { flex: 1; min-width: 0; }
+        /* 写真: 幅128pxの枠。既定は128×128にcover（旧 .castle-img と同じトリミング方式） */
+        .os-photo { width: 128px; height: 128px; flex-shrink: 0; border-radius: 7px; border: 1px solid #eee;
+                    overflow: hidden; background: #f2f0ec; }
+        .os-photo img { width: 100%; height: 100%; object-fit: cover; display: block; }
+        /* マンホールカードは縦長（実測 232×320 / 517×722 ＝ 約1:1.39）で、正方形枠にcoverすると
+           上下が切れてしまう。カード系は高さを画像の比率なりに伸ばして全体を見せる。 */
+        .os-photo.os-photo-full { height: auto; }
+        .os-photo.os-photo-full img { height: auto; object-fit: contain; }
+        /* 城の写真は取得元がいずれも横長（攻城団パノラマ 720×240 / 城郭放浪記 640×427〜480 /
+           Wikipedia 400×300 など）。高さは128pxのまま枠を4:3(171×128)に広げると、
+           城郭放浪記とWikipediaの横長画像はほぼ切れずに収まる（4:3ちょうどの640×480は全体が入る）。
+           行の高さはテキスト側（最大約96px）より写真が高いままなのでシート高は変わらない。 */
+        .os-photo.os-photo-wide { width: 171px; }
+        /* 城の写真は非同期取得。取得できるまで（できなかった場合も）場所を取らない */
+        .os-castle-photo { display: none; }
+        /* 写真がタップで拡大できることを示す目印。
+           position:relative が無いと ::after の位置の基準が #obj-sheet(position:fixed)になり、
+           写真の右下ではなくシートの右下＝ボタン行の上に出てしまう（実測で確認）。 */
+        .os-photo { cursor: zoom-in; position: relative; }
+        .os-photo::after {
+            content: '⤢'; position: absolute; right: 3px; bottom: 3px;
+            width: 18px; height: 18px; border-radius: 4px; background: rgba(0,0,0,0.5);
+            color: #fff; font-size: 11px; line-height: 18px; text-align: center; pointer-events: none;
+        }
+        /* ══ 写真の全画面ビューア ══════════════════════════════════════
+           トラック（出典間の横移動）と内側要素（ズーム／パン）で transform の役割を
+           2階層に分け、出典スワイプ中の変形とズームが混ざらないようにする。
+           ビューポートが user-scalable=no のためブラウザのピンチが効かず、拡大は自前で行う。 */
+        #photo-viewer { position: fixed; inset: 0; z-index: 9000; display: none; touch-action: none; }
+        #photo-viewer.open { display: block; }
+        #pv-backdrop { position: absolute; inset: 0; background: #000; }
+        #pv-track { position: absolute; inset: 0; display: flex; }
+        /* 写真の置き場は情報帯の上までとし、帯を写真に重ねない。
+           マンホールカードは画像そのものに説明文が刷られており（gk-p.jp の実物は 517×722。
+           iPhone SE3 の幅375pxでは 375×523.7 に縮むので、画面高667でも下端が情報帯へ62px、
+           Safariのバーが出る高さ553では119px食い込む）、重ねると説明が読めなくなる。
+           ポケふた(750×750)も高さ553では45px食い込むため、種別を問わず余白を取る。
+           帯の高さは名前・住所の行数で変わるので pvSyncInfoHeight() が実測して --pv-info-h に入れる。
+           下限100pxは出典ドット(bottom:92px＋直径6px)を写真にかけないための分。
+           拡大中や情報帯を畳んだ間もこの余白は残す。写真の位置が操作のたびに動く方が読みづらいため。 */
+        #pv-track .pv-pane { width: 100%; height: 100%; flex-shrink: 0; box-sizing: border-box;
+                             padding-bottom: max(var(--pv-info-h, 134px), 100px);
+                             display: flex; align-items: center; justify-content: center; overflow: hidden; }
+        #pv-track .pv-inner { width: 100%; height: 100%; display: flex;
+                              align-items: center; justify-content: center; transform-origin: center center; }
+        /* 等倍を超えて引き伸ばさない。低解像度の取得元（蓋のカード 232×320）をぼかさないため。
+           スマホは画像より画面が小さく常に縮小がかかるので、この上限は実質効かない。 */
+        #pv-track img { max-width: 100%; max-height: 100%; object-fit: contain; display: block;
+                        user-select: none; -webkit-user-drag: none; }
+        /* PC等の広い画面では、上の上限により画像が原寸のまま中央に置かれ黒く余る
+           （1920×1080で最大91.7%が黒）。広い画面に限り画面に合わせて拡大する。
+           object-fit:contain なので拡大しても比率は維持される。
+           768px 未満（スマホ）には一切影響しない。
+           なお暗幕(#pv-backdrop)を半透明にして圧迫感を抑える案も試したが、
+           背後の情報シートのボタンやサムネイルが透けて情報帯の文字と重なり
+           読めなくなるため採らない（実測確認済み）。暗幕は不透明のままにする。 */
+        @media (min-width: 768px) {
+            #pv-track img { width: 100%; height: 100%; max-width: none; max-height: none; }
+        }
+        #pv-info {
+            position: absolute; left: 0; right: 0; bottom: 0; z-index: 5; color: #fff;
+            padding: 34px 14px calc(14px + env(safe-area-inset-bottom, 0px));
+            background: linear-gradient(to top, rgba(0,0,0,0.82), rgba(0,0,0,0));
+        }
+        #pv-title { font-size: 14px; font-weight: bold; }
+        #pv-sub { font-size: 11px; opacity: 0.85; margin-top: 3px; }
+        #pv-acts { display: flex; gap: 8px; margin-top: 10px; }
+        #pv-close {
+            flex: 1; text-align: center; font-size: 12px; padding: 10px 0; border-radius: 6px;
+            background: rgba(255,255,255,0.16); color: #fff; border: none; font-family: inherit;
+            cursor: pointer; touch-action: manipulation;
+        }
+        #pv-dots {
+            position: absolute; left: 0; right: 0; z-index: 5; display: flex; gap: 6px; justify-content: center;
+            bottom: calc(92px + env(safe-area-inset-bottom, 0px)); pointer-events: none;
+        }
+        #pv-dots i { width: 6px; height: 6px; border-radius: 50%; background: rgba(255,255,255,0.35); }
+        #pv-dots i.on { background: #fff; }
+        /* 拡大中・UI非表示中は帯とドットを消して写真を遮らない */
+        .pv-ui { transition: opacity 0.18s ease; }
+        .pv-ui.pv-hidden { opacity: 0; pointer-events: none; }
+        .os-line { font-size: 11px; color: #333; line-height: 1.45; font-variant-numeric: tabular-nums; }
+        .os-line + .os-line { margin-top: 1px; }
+        /* メタ行の項目ラベル。全種別を同じ白抜きチップに統一する（以前はコロン・
+           os-kタグ・絵文字・ラベルなしの4系統が混在していた）。
+           枠線や影を付けると1行あたり1px背が伸びてシートが高くなるので、下地だけで表現する。
+           グレージュの下地に濃い文字（sheet-tag-darktext-preview.html のN8）。以前の白抜き
+           （#a8a294 に白）は文字とのコントラストが2.54:1しかなく、同じ行の本文
+           （#333／白地＝12.63:1）に対して極端に薄かった。9.5pxはWCAGの「大きい文字」に
+           当たらないため基準は4.5:1で、この配色は8.40:1。
+           文字は #3d3d3d。真っ黒に寄せるとラベルだけが本文(#333)より強く見えるので、
+           本文よりわずかに薄いところまで下げている。
+           下地は白地との差が1.29:1。これ以上明るくするとチップの輪郭が地の白に溶けて
+           タグに見えなくなる（いずれも計算で確認）。 */
+        .os-line .os-k { display: inline-block; background: #E6E2D8; color: #3d3d3d; border-radius: 3px;
+                         font-size: 9.5px; font-weight: 700; line-height: 1.5; padding: 0 4px;
+                         margin-right: 4px; vertical-align: 1px; letter-spacing: 0.8px; }
+        /* 予算の昼夜チップ。寸法・角丸は項目名チップ(os-k)と揃え、色だけ変える。
+           letter-spacing は付けない（1文字なので右に余白だけが残るため）。
+           下地は os-k の #E6E2D8 と同じ相対輝度(0.76)になるよう色相と彩度だけを振っており、
+           並んだときに片方だけ浮いたり沈んだりしない。
+           コントラストは os-k と同じ基準で確認済み（いずれも計算）:
+             昼 #6B5518 on #EDE2C6 = 5.59 / 下地と白地 = 1.29
+             夜 #3A4C66 on #DBE1EB = 6.71 / 下地と白地 = 1.31
+           9.5px は WCAG の「大きい文字」に当たらないので文字は4.5以上、
+           下地は1.29を下回るとチップの輪郭が地の白に溶けてタグに見えなくなる。 */
+        .os-line .os-bseg + .os-bseg { margin-left: 8px; }
+        .os-line .os-bt { display: inline-block; border-radius: 3px;
+                          font-size: 9.5px; font-weight: 700; line-height: 1.5; padding: 0 4px;
+                          margin-right: 4px; vertical-align: 1px; }
+        .os-line .os-bt-l { background: #EDE2C6; color: #6B5518; }
+        .os-line .os-bt-d { background: #DBE1EB; color: #3A4C66; }
+        .os-clamp { overflow: hidden; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; }
+        .os-clamp.clampable { cursor: pointer; }
+        .os-clamp.clampable::after { content: ' ▼'; font-size: 10px; color: #999; }
+        .os-clamp.expanded { display: block; -webkit-line-clamp: unset; overflow: visible; }
+        .os-clamp.clampable.expanded::after { content: ' ▲'; }
+        /* ══ 食べログの受賞歴（百名店は年ごとの選出で、同じ店が何年も選ばれる） ══
+           年のチップを新しい順に並べる。実データの受賞回数は1〜8回。
+           最新年＝食べログのアイコン色 #FFAA00（下記）、それ以外の同部門＝グレー、
+           部門が変わった年だけ白地＋部門名を添える。部門替えは実データで274店あり
+           （スイーツ→和菓子・甘味処 / カレー→アジア・エスニック など、
+           いまも併存している別の賞をまたいだ受賞）。
+           category は awards[0].g から作るので、オレンジは必ず1店に1つだけ付く
+           （実データ7,442店で確認）。
+
+           チップは inline-block で並べる。inline-flex にするとチップの塊が1つの
+           インライン箱になり、ラベルと同じ行に流せなくなって行数が増えるため
+           （実測: inline は 1行7,131/2行195/3行116、
+             inline-flex は 4行になる店が116件出る）。
+           なお os-clamp（2行で省略）はこの行には効かない。-webkit-line-clamp は
+           inline-block の子を含む行には掛からないため（同じ枠に長文を入れると
+           32pxで切れることは確認済み。この行だけ切れない）。
+           切れずに全部出るのが受賞歴では望ましいので、そのままにしている。
+           行の高さは最大40px、シート全体でも322px で、上限
+           （100svh - 52px - 160px ＝ iPhone SE3 で455px）に収まる。 */
+        .aw-chips { display: inline; }
+        .aw-y { display: inline-block; margin-right: 3px; vertical-align: -1px;
+                font-size: 10px; font-weight: 700; line-height: 1.6; padding: 1px 6px; border-radius: 9px;
+                background: #E6E2D8; color: #5a5344; font-variant-numeric: tabular-nums; white-space: nowrap; }
+        /* 食べログのアイコン色。tabelog.com の favicon(180×180)の地色を実測した値
+           （28,121px が #FFAA00、残りは白いロゴ。PC版・スマホ版とも同じ）。
+           食べログに関する色はピン・クラスタ・検索結果・周辺検索・ボタン・
+           このチップまで、すべてこの1色に揃えている。
+           明るい色なので白文字はコントラスト1.91で読めない。同じ理由で
+           濃い文字を載せている btn-pokefuta(#FBBC04 に #333)に倣い、
+           面に文字を載せるところは #333 にする（#FFAA00 に #333 で 6.62）。 */
+        .aw-y.aw-now { background: #FFAA00; color: #333; }
+        .aw-y.aw-other { background: #fff; color: #7a7365; border: 1px solid #d8d3c7; }
+        /* 受賞歴の行は、項目名チップ(14.25px)と年チップ(18px)で背が違う。
+           既定のベースライン揃えだと上端が揃ってしまい、背の低い項目名が
+           1.88px 上にずれて見える（実測）。この行だけ互いの中心で揃える。
+           他の行の値は文字なので、既定の vertical-align: 1px のままでよい。 */
+        .os-line-aw .os-k, .os-line-aw .aw-y { vertical-align: middle; }
+        /* 評点はタイトル行の右端に置く。項目行に足すと1行増えるうえ、
+           店名（実データの67%が20字超で2行になる）の直下に数字が並んで店名より目立つため。 */
+        .os-rating { margin-left: auto; flex-shrink: 0; display: inline-flex; align-items: baseline; gap: 3px; }
+        .os-rating .rt-star { font-size: 10px; color: #FFAA00; }
+        /* 評点の数字だけは #FFAA00 をそのまま使えない。白地に載る文字で、
+           コントラストが1.91しかなく読めないため（本文 #333 は12.63）。
+           同じ色相・彩度(H40 S100%)のまま明度だけ下げた #996600 にする
+           （白地とのコントラスト4.94。9.5pxラベルに求めている4.5を満たす）。 */
+        .os-rating .rt-v { font-size: 13px; font-weight: 700; color: #996600; font-variant-numeric: tabular-nums; }
+        .os-rating .rt-n { font-size: 10px; color: #999; font-variant-numeric: tabular-nums; }
+        /* ボタン行: flex:1 で等分するので個数が何個でも行がぴったり埋まる */
+        .os-brow { display: flex; gap: 4px; margin-top: 4px; }
+        /* 情報源が1つも無い城では、非同期挿入用に残しているセット行が空になるので消す */
+        .os-brow:empty { display: none; }
+        .btn { display: flex; align-items: center; justify-content: center; text-align: center; height: 40px; padding: 0 4px; border-radius: 7px; text-decoration: none; font-family: inherit; font-weight: bold; color: white; font-size: 12px; line-height: normal; border: none; box-sizing: border-box; cursor: pointer; }
+        .os-brow .btn { flex: 1 1 0; min-width: 0; white-space: nowrap; overflow: hidden; }
+        /* 食べログのアイコン色。明るいので btn-pokefuta と同じく濃い文字を載せる */
+        .btn-tabelog { background: #FFAA00; color: #333; }
+        .btn-wiki { background: #333333; }
+        .btn-gmap { background: white; color: var(--ui-blue); border: 1px solid var(--ui-blue); }
+        /* 経路の2ボタン。文言はどちらも「ここへ行く」で、以前は地の色だけが手掛かりだった。
+           左端に白い帯を作って公式ロゴ（NAV_LOGO_GMAPS / NAV_LOGO_YAHOO）を置き、
+           どちらのサービスへ飛ぶかを絵でも示す。
+
+           ロゴを地色の上に直接置けないのは、双方ともロゴの色がボタンの地色と完全に同一だから。
+             ・Yahoo! の Y! は #FF0033。.btn-nav-yahoo の地色と同じでコントラスト1.00＝消える
+             ・Google Maps ピンの5色のうち #4285F4 は .btn-nav の地色（--ui-blue）と同じで
+               ピンの青い面だけが抜け落ちる
+           そこで帯を白にしてロゴを載せる。ただし帯だけ白くするとシート（白地）と溶けて
+           ボタンの左が欠けて見えるため、ボタン全体に地色と同じ1px枠を回して帯を囲う。
+           枠は地色と同色なので、囲われた白帯以外は見た目が変わらない。
+
+           幅は 帯26px + 文言60px（全角5文字×12px）+ 文言の左右padding 8px ＝ 94px。
+           iPhone SE3(375px) ではボタンの内側が112pxなので18px余る（モックで実測。
+           mock/nav-service-label-preview.html に案V0〜V7の比較と数値が残っている）。 */
+        .btn-nav { background: var(--ui-blue); border: 1px solid var(--ui-blue); padding: 0; }
+        .btn-nav-yahoo { background: #FF0033; color: white; border: 1px solid #FF0033; padding: 0; }
+        /* 帯は align-self:stretch でボタンの内側いっぱいに伸ばす（枠のぶん高さは38px）。
+           角丸6pxは、ボタンの7pxから枠1pxを引いた内側の丸みに合わせた値 */
+        .btn-nav .nav-ico, .btn-nav-yahoo .nav-ico {
+            flex-shrink: 0; align-self: stretch; width: 26px; background: #fff;
+            border-radius: 6px 0 0 6px; display: flex; align-items: center; justify-content: center; }
+        .btn-nav .nav-ico img, .btn-nav-yahoo .nav-ico img { display: block; width: 16px; height: 16px; }
+        .btn-nav .nav-cap, .btn-nav-yahoo .nav-cap { flex: 1 1 auto; min-width: 0; padding: 0 4px; overflow: hidden; }
+        .btn-pokefuta { background: #FBBC04; color: #333; }
+        .btn-michi-web { background: #283593; color: #fff; }
+        .btn-michi-hp  { background: #795548; color: #fff; }
+        .btn-michi-eki { background: #BF360C; color: #fff; }
+        .btn-nearby-search { background: #34A853; color: #fff; }
+        /* 虫眼鏡は絵文字と同じくらいの占有幅にする（3ボタンが1行に収まる余白を崩さないため） */
+        .btn-nearby-search svg { width: 14px; height: 14px; margin-right: 3px; flex-shrink: 0; }
+        .btn-kojodan { background: #8B4513; color: #fff; }
+        .btn-access  { background: #00897B; color: #fff; }
+        .btn-shirohb { background: #6A4C93; color: #fff; }
+        .popup-form-badge {
+            font-size: 10.5px; font-weight: 700; color: #fff;
+            padding: 2px 8px; border-radius: 10px; line-height: 1.6; white-space: nowrap;
+        }
+        /* タイトル行(城名14px)に合わせて少し大きくしたバリエーション */
+        .popup-form-badge.popup-form-badge-title { font-size: 12px; flex-shrink: 0; }
+        /* マンホール系のカードID／弾バッジ。位置(タイトル左)と寸法は城の形態バッジと同一に揃える。 */
+        .os-cdbadge { font-size: 12px; font-weight: 700; color: #fff;
+                      padding: 2px 8px; border-radius: 10px; line-height: 1.6;
+                      white-space: nowrap; flex-shrink: 0; background: #8d6e63; }
+        /* 「第◯弾」は隣のカードIDバッジ(#8d6e63)と別系統の紫にする。白文字とのコントラストは
+           6.85:1（計算で確認）。もとは #546E7A だったが、メタ行の項目ラベルを同じ色にした際に
+           同じシートへ同色のチップが2種類並んだため紫へ移した。その後ラベルは淡い空色＋黒文字
+           （#CCDEEA）に変えたので色の重複自体は解消しているが、明度が大きく離れていて
+           タイトル行のバッジとメタ行の役割の違いが出るため、この紫のままにしている。
+           城郭放浪記ボタン(btn-shirohb)と同じ色だが、あれは城のシートにしか出ないので、
+           このバッジと同じ画面に並ぶことはない。 */
+        .os-cdbadge.os-cdround { background: #6A4C93; }
+        /* 100名城・続100名城の印。形態バッジの右に並べる。寸法は形態バッジと同一で、
+           色は地図のピン・検索結果と同じものを getItemColor から取って直接指定する。 */
+        .os-genrebadge { font-size: 12px; font-weight: 700; color: #fff;
+                         padding: 2px 8px; border-radius: 10px; line-height: 1.6;
+                         white-space: nowrap; flex-shrink: 0; }
+        /* 形態名ごとの個別色。平城系(平城・平山城)は緑系、水系(水軍城・海城・水城)は青系、寺社は紫系に統一。
+           他は意味によるグループ化をせず、上記3系統の帯域を避けて個別に配置（モックで確定した配色）。 */
+        .popup-form-badge.f-yamajiro   { background: hsl(0,   42%, 38%); } /* 山城 */
+        .popup-form-badge.f-okajiro    { background: hsl(20,  42%, 38%); } /* 丘城 */
+        .popup-form-badge.f-hirajiro   { background: hsl(125, 38%, 32%); } /* 平城（緑系） */
+        .popup-form-badge.f-kyokan     { background: hsl(45,  42%, 34%); } /* 居館 */
+        .popup-form-badge.f-hirayama   { background: hsl(105, 36%, 32%); } /* 平山城（緑系） */
+        .popup-form-badge.f-jinya      { background: hsl(60,  38%, 32%); } /* 陣屋 */
+        .popup-form-badge.f-jinsho     { background: hsl(75,  34%, 32%); } /* 陣所 */
+        .popup-form-badge.f-daikansho  { background: hsl(160, 26%, 32%); } /* 代官所 */
+        .popup-form-badge.f-daiba      { background: hsl(180, 26%, 32%); } /* 台場 */
+        .popup-form-badge.f-bansho     { background: hsl(325, 30%, 36%); } /* 番所 */
+        .popup-form-badge.f-gakebata   { background: hsl(340, 32%, 36%); } /* 崖端城 */
+        .popup-form-badge.f-suigun     { background: hsl(205, 40%, 36%); } /* 水軍城（青系） */
+        .popup-form-badge.f-kango      { background: hsl(250, 28%, 40%); } /* 環濠 */
+        .popup-form-badge.f-daijiro    { background: hsl(310, 28%, 38%); } /* 台城 */
+        .popup-form-badge.f-umijiro    { background: hsl(218, 40%, 38%); } /* 海城（青系） */
+        .popup-form-badge.f-jisha      { background: hsl(280, 35%, 40%); } /* 寺社（紫系） */
+        .popup-form-badge.f-boruei     { background: hsl(355, 34%, 38%); } /* 防塁 */
+        .popup-form-badge.f-sekisho    { background: hsl(235, 30%, 40%); } /* 関所 */
+        .popup-form-badge.f-mizujiro   { background: hsl(230, 38%, 40%); } /* 水城（青系） */
+        .popup-form-badge.f-houkadai   { background: hsl(0,   0%,  38%); } /* 烽火台（グレー） */
+        .popup-form-badge.f-kanga      { background: hsl(0,   0%,  55%); } /* 官衙（グレー） */
+
+        /* マンホールカードの外部リンク（旧カード詳細シートのボタン色を踏襲） */
+        .btn-cd-stock { background: #00897B; }
+        .btn-cd-gkp { background: #455A64; }
+
+        /* 蓋 ⇄ カード配布場所の行き来。飛び先の種別色（typeConfig と同じ色）を使い、
+           どちらへ移るボタンかを色でも見分けられるようにする。 */
+        .btn-to-card { background: #1565C0; }   /* → カード配布場所（mhcard） */
+        .btn-to-lid  { background: #B87333; }   /* → マンホール蓋（manhole） */
+        /* 配布が終わったカードの見出し。警告色まで強めず、彩度を落とした赤にする
+           （白地とのコントラスト4.99:1）。 */
+        .os-ended { color: #b5504a; }
+        /* 配布場所が複数あるカード（実データで2箇所=143キー、3箇所=4キー）の候補リスト。
+           季節・曜日で窓口が変わる例が大半なので、施設名と蓋からの距離を並べて選べるようにする。
+           ボタン幅(3分割で105px)には施設名が入りきらないため、ボタンではなく行で並べる。 */
+        .os-pick { margin-top: 4px; border: 1px solid #dcd9d2; border-radius: 8px;
+                   overflow: hidden; background: #faf9f7; }
+        .os-pick[hidden] { display: none; }
+        .os-pick-hd { font-size: 10.5px; color: #6a6459; background: #f0ede7; padding: 5px 9px; font-weight: bold; }
+        .os-pick-it { display: flex; align-items: center; gap: 8px; padding: 8px 9px;
+                      border-top: 1px solid #e6e2da; font-size: 11.5px; color: #333;
+                      background: none; border-left: 0; border-right: 0; border-bottom: 0;
+                      width: 100%; text-align: left; font-family: inherit; cursor: pointer; }
+        .os-pick-it:active { background: #f2eee6; }
+        .os-pick-nm { flex: 1; min-width: 0; line-height: 1.35; }
+        .os-pick-sub { display: block; font-size: 10px; color: #888; margin-top: 1px;
+                       overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+        .os-pick-d { font-size: 11px; font-weight: bold; color: #1565C0; flex-shrink: 0;
+                     font-variant-numeric: tabular-nums; }
+
+        /* 簡易トースト(同期・書き出しの結果の通知などに使用)。
+           情報シートと同じ白地・濃いグレー文字にそろえる。地図の上に浮くので、
+           枠と影で地図から浮かせる（#333 on #fff のコントラストは12.6）。 */
+        #app-toast {
+            position: fixed; left: 50%; bottom: calc(24px + env(safe-area-inset-bottom, 0px));
+            transform: translateX(-50%) translateY(12px);
+            max-width: min(88vw, 420px); box-sizing: border-box;
+            background: #fff; color: #333; font-size: 13px; line-height: 1.5;
+            padding: 11px 16px; border-radius: 10px;
+            border: 1px solid #e0e0e0; box-shadow: 0 4px 16px rgba(0,0,0,0.18);
+            z-index: 10000; opacity: 0; pointer-events: none; text-align: center;
+            transition: opacity .2s ease, transform .2s ease;
+        }
+        #app-toast.show { opacity: 1; transform: translateX(-50%) translateY(0); }
+
+
+        /* 下部バー */
+        #bottom-bar {
+            position: fixed;
+            bottom: 0;
+            left: 0;
+            right: 0;
+            height: 52px;
+            z-index: 200;
+            display: flex;
+            align-items: stretch;
+            background: white;
+            box-shadow: 0 -2px 8px rgba(0,0,0,0.15);
+        }
+
+
+        /* 検索UI */
+        #search-container {
+            flex: 1;
+            display: flex;
+            flex-direction: column;
+            justify-content: center;
+        }
+        #search-box {
+            display: flex;
+            align-items: center;
+            padding: 0 12px;
+            height: 52px;
+        }
+        #search-icon { color: #9E9E9E; margin-right: 8px; flex-shrink: 0; display: flex; align-items: center; }
+        #search-input {
+            flex: 1;
+            border: none;
+            outline: none;
+            font-size: 15px;
+            background: transparent;
+        }
+        #search-clear {
+            display: none;
+            background: none;
+            border: none;
+            font-size: 18px;
+            color: #9E9E9E;
+            cursor: pointer;
+            padding: 0 0 0 8px;
+            flex-shrink: 0;
+        }
+        #search-results {
+            display: none;
+            position: fixed;
+            bottom: 52px;
+            left: 0;
+            right: 0;
+            background: white;
+            box-shadow: 0 -4px 12px rgba(0,0,0,0.15);
+            max-height: 270px;
+            z-index: 250;
+            display: none;
+        }
+        /* 結果はスポット列・地名列の2列。列ごとに独立してスクロールする
+           （片方を送っても、もう片方の先頭は見えたまま）。外枠はスクロールさせず、
+           高さの上限は各列が持つ。 */
+        #search-results-inner {
+            display: grid;
+            grid-template-columns: 1fr 1fr;
+            max-height: 270px;
+            overflow: hidden;
+            font-family: sans-serif;
+            -webkit-text-size-adjust: 100%;
+        }
+        .search-col {
+            display: flex;
+            flex-direction: column;
+            border-right: 1px solid #f0f0f0;
+            min-width: 0;
+            max-height: 270px;
+            overflow-y: auto;
+            overscroll-behavior-y: contain;
+            -webkit-overflow-scrolling: touch;
+            font-family: sans-serif;
+        }
+        .search-col:last-child { border-right: none; }
+        .search-result-item {
+            display: flex;
+            align-items: center;
+            padding: 8px 10px;
+            cursor: pointer;
+            border-bottom: 1px solid #f0f0f0;
+            gap: 8px;
+            position: relative;   /* 左端に立てるお気に入りの色帯（.fav-stripe）の基準 */
+        }
+        .search-result-item:last-child { border-bottom: none; }
+        .search-result-item:hover { background: #f9f9f9; }
+        .search-result-icon {
+            width: var(--obj-icon-circle); height: var(--obj-icon-circle);
+            border-radius: 50%;
+            display: flex; align-items: center; justify-content: center;
+            font-size: 12px;
+            flex-shrink: 0;
+            color: white;
+        }
+        /* 地名列の駅。角丸四角は丸と同じ寸法だと大きく見えるので、道の駅と同じ --obj-icon-square にする */
+        .search-result-icon.sr-station { width: var(--obj-icon-square); height: var(--obj-icon-square); border-radius: 6px; }
+        .search-result-icon.sr-station svg { width: 20px; height: 20px; }
+        .search-result-text { flex: 1; min-width: 0; }
+        .search-result-name { font-size: 13px; font-weight: bold; color: #333; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+        .search-result-sub  { font-size: 10px; color: #999; margin-top: 1px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+        /* 食べログの部門バッジ（検索結果）。住所行の先頭に置くので、住所より小さくしない。
+           色は .shop-genre.g-* が持つ */
+        .sr-genre { display: inline-block; color: #fff; font-weight: 700;
+                    font-size: 9px; line-height: 1.5; padding: 0 5px; border-radius: 8px; margin-right: 4px; }
+        /* 部門バッジの色。35部門を内容で10グループに束ね、グループごとに1色。
+           彩度・明度は城の形態バッジ（f-*）と同じ帯（S 26〜42% / L 37%）に揃える。 */
+        .shop-genre.g-men      { background: hsl(20,  42%, 37%); }  /* 麺（ラーメン・うどん・そば） */
+        .shop-genre.g-niku     { background: hsl(0,   42%, 37%); }  /* 肉（焼肉・焼き鳥・とんかつ等） */
+        .shop-genre.g-gyokai   { background: hsl(205, 40%, 37%); }  /* 魚介・和食（寿司・天ぷら等） */
+        .shop-genre.g-chuka    { background: hsl(340, 32%, 37%); }  /* 中華・アジア（中国料理・カレー等） */
+        .shop-genre.g-yoshoku  { background: hsl(230, 30%, 37%); }  /* 洋食（フレンチ・イタリアン等） */
+        .shop-genre.g-keishoku { background: hsl(45,  42%, 37%); }  /* 軽食・粉もの（お好み焼き・食堂） */
+        .shop-genre.g-kanmi    { background: hsl(320, 28%, 37%); }  /* 甘味・パン */
+        .shop-genre.g-sake     { background: hsl(285, 35%, 37%); }  /* 酒（バー・居酒屋・立ち飲み） */
+        .shop-genre.g-kissa    { background: hsl(160, 26%, 37%); }  /* 喫茶（カフェ・喫茶） */
+        .shop-genre.g-sonota   { background: hsl(0,   0%,  45%); }  /* その他（創作料理・イノベーティブ） */
+        /* 列の見出しはスクロールしても上に残す。行（.search-result-item）は色帯の基準に
+           position: relative を持ち、後から描かれて見出しの上に被るので z-index で前に出す */
+        .search-section-header { padding: 5px 10px; font-size: 11px; color: #999; background: #fafafa; border-bottom: 1px solid #f0f0f0; position: sticky; top: 0; z-index: 1; }
+
+        /* 周辺検索シート */
+        .nearby-section-label { font-size: 11px; color: #999; padding: 6px 16px 4px; }
+        .nearby-category-grid {
+            display: grid; grid-template-columns: repeat(4, 1fr);
+            gap: 8px; padding: 0 16px 12px;
+        }
+        .nearby-cat-item {
+            display: flex; flex-direction: column; align-items: center;
+            gap: 0px; padding: 2px 4px; border-radius: 10px;
+            background: #f8f8f8; cursor: pointer; border: 2px solid transparent;
+            overflow: hidden;
+        }
+        .nearby-cat-icon { width: 38px; height: 38px; display: flex; align-items: center; justify-content: center; color: var(--icon-color, #555); }
+        .nearby-cat-icon svg { width: 38px; height: 38px; }
+        .nearby-cat-label { font-size: 9px; color: #555; text-align: center; white-space: nowrap; overflow: hidden; }
+        .nearby-cat-placeholder { cursor: default; background: #f0f0f0; opacity: 0.4; pointer-events: none; }
+
+        /* 一覧から（メニュー内の入口ボタン）。
+           アイコンの下にラベルを置く縦積み。周辺検索のカテゴリボタンと同じ形にして、
+           2列に並べても文字が折り返さないようにする。 */
+        /* 一覧から検索の入口。都道府県・城主・遺構・家臣団の4本を1段に並べる。
+           SE3(375px)で1本 79.75px（(375 - 16×2 - 8×3) / 4）。アイコンは34pxなので余裕があり、
+           名前もいちばん長い「都道府県」4文字×9px＝36pxで収まる。5本目を足す余地は無い。
+           お気に入りは 2026-09-12 にメニュー上部（設定の左）へ移した。 */
+        .nearby-list-btns { display: grid; grid-template-columns: repeat(4, 1fr); gap: 8px; padding: 0 16px 12px; }
+        .nearby-list-btns .nearby-list-btn { margin-bottom: 0; }
+        .nearby-list-btn {
+            display: flex; flex-direction: column; align-items: center; gap: 4px; width: 100%;
+            background: #f8f8f8; border: 0; border-radius: 10px; padding: 8px 6px;
+            cursor: pointer; font-family: inherit;
+        }
+        .nearby-list-btn:disabled { opacity: 0.5; cursor: default; }
+        .nlb-ic {
+            width: 34px; height: 34px; border-radius: 9px; background: #8A8A8A;   /* 城主の入口。城アイコンなので城の種別色に合わせる */
+            display: flex; align-items: center; justify-content: center; flex-shrink: 0;
+        }
+        /* お城アイコンは枠いっぱいに描く。他の場所（地図・検索結果・周辺検索・履歴）でも
+           マンホール以外は比率100%（--obj-icon-inner-full と --obj-icon-circle が同値）のため */
+        /* castle.png は絵（不透明部分）が 64×64 のうち y10〜46 にあり、中心が枠の中心より 3.5px 上にある。
+           他の入口アイコンは図形の中心を枠の中心に置いているので、ここだけ 3.5/64 下げて揃える
+           （画像自体は地図などでも使うため変えない） */
+        .nlb-ic img { width: 100%; height: 100%; object-fit: contain; filter: brightness(0) invert(1); transform: translateY(5.47%); }
+        /* SVGで描く入口アイコン（都道府県）。図形側に余白を持たせてあるので枠いっぱいに置く */
+        .nlb-ic svg { width: 100%; height: 100%; display: block; }
+        /* 文字の主張は周辺検索のカテゴリラベル（.nearby-cat-label）に合わせる。
+           同じ列に並ぶ要素なので、太字や濃い色にすると入口だけが浮く。 */
+        .nlb-n { display: block; font-size: 9px; color: #555; text-align: center;
+                 white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 100%; }
+
+        /* 城主一覧ビュー（メニューパネル内の第3・第4ビュー） */
+        #nearby-lords-view, #nearby-lord-detail-view {
+            display: none; flex-direction: column; min-height: 0;
+            height: calc(100svh - 104px); max-height: 100%;   /* 下部バー52px＋上に残す地図52px */
+        }
+        #nearby-lords-view.open, #nearby-lord-detail-view.open { display: flex; }
+        /* 都道府県ビュー（第5・第6）。城主ビューと同じ枠組みを使う */
+        #nearby-pref-view, #nearby-pref-detail-view {
+            display: none; flex-direction: column; min-height: 0;
+            height: calc(100svh - 104px); max-height: 100%;   /* 下部バー52px＋上に残す地図52px */
+        }
+        #nearby-pref-view.open, #nearby-pref-detail-view.open { display: flex; }
+        /* 遺構ビュー（第7〜9）。城主・都道府県と同じ枠組みを使う */
+        #nearby-remains-view, #nearby-remains-group-view, #nearby-remains-detail-view, #nearby-remains-help-view {
+            display: none; flex-direction: column; min-height: 0;
+            height: calc(100svh - 104px); max-height: 100%;   /* 下部バー52px＋上に残す地図52px */
+        }
+        #nearby-remains-view.open, #nearby-remains-group-view.open,
+        #nearby-remains-detail-view.open, #nearby-remains-help-view.open { display: flex; }
+        /* ══ 県ページの絞り込み（集計帯を直接押す） ═══════════════════════
+           集計帯の種別を押すと表示・非表示が切り替わる。外した種別はグレーに落とす。
+           食べログだけは長押しでジャンル行（部門35種）が開く（地図の長押しと同じ500ms）。 */
+        .pref-sum-item { cursor: pointer; padding: 3px 5px 4px; border-radius: 9px;
+                         -webkit-tap-highlight-color: transparent; }
+        .pref-sum-item.off { filter: grayscale(1); opacity: .34; }
+        /* 集計帯のタップで飛んだ先の行。最大の県では2,000行を超えて動くので、
+           着いた場所が分かるように一瞬光らせる（prefJumpToType） */
+        @keyframes prefJumped { from { background: #fff59d; } to { background: transparent; } }
+        .pref-jumped { animation: prefJumped 1.1s ease-out; }
+        /* 食べログのジャンル行。バッジと同じ10グループの区分で並べ、
+           選んでいるチップはバッジと同じ色にする（一覧の色と一致させるため） */
+        #pref-genre-line:empty { display: none; }
+        .pref-gline { padding: 6px 13px 8px; border-bottom: 1px solid #f0f0f0; }
+        .pref-gline-h { font-size: 11px; color: #888; margin-bottom: 5px;
+                        display: flex; align-items: center; gap: 8px; }
+        .pref-gline-h b { color: #b26a00; }
+        /* 部門の「全解除／全選択」。見た目は絞り込み帯の「すべて表示」（.pref-rstbar button）と揃える */
+        .ptg-all { margin-left: auto; border: 0; background: #f2f2f2; border-radius: 12px;
+                   padding: 3px 10px; font-size: 11px; color: #2a5bd7; font-weight: bold;
+                   cursor: pointer; font-family: inherit; flex-shrink: 0; }
+        .pref-ggrp { margin-bottom: 6px; }
+        .pref-ggrp:last-child { margin-bottom: 0; }
+        .pref-ggname { font-size: 10px; color: #9aa4ad; margin-bottom: 3px; }
+        .pref-gchips { display: flex; flex-wrap: wrap; gap: 5px; }
+        .ptg { font-size: 11px; padding: 4px 9px; border-radius: 13px; background: #f2f2f2;
+               color: #666; border: 0; cursor: pointer; font-family: inherit; }
+        .ptg.on { color: #fff; font-weight: bold; }
+        .ptg-n { opacity: .6; margin-left: 3px; font-size: 10px; }
+        /* 絞り込み中だけ出す帯。今どれだけ絞られているかと、戻す操作をここにまとめる */
+        #pref-reset-bar:empty { display: none; }
+        .pref-rstbar { display: flex; align-items: center; gap: 8px; padding: 6px 13px;
+                       background: #fff8e1; border-bottom: 1px solid #f0e2b8;
+                       font-size: 11.5px; color: #8a6d1a; }
+        .pref-rstbar button { margin-left: auto; border: 0; background: #fff; border-radius: 12px;
+                              padding: 3px 10px; font-size: 11px; color: #2a5bd7; font-weight: bold;
+                              cursor: pointer; font-family: inherit; flex-shrink: 0; }
+        /* 地方の見出し。スクロールしても頭に残す。
+           中身は地方名だけ。件数は各行の内訳と県ページ側にあるので、ここには置かない */
+        .reg-head {
+            position: sticky; top: 0; background: #f7f9fa; padding: 6px 13px;
+            font-size: 11px; font-weight: bold; color: #546E7A;
+            border-bottom: 1px solid #eceff1;
+            z-index: 2;
+        }
+        /* 県の行。県名のアイコンは置かない（県名を示す有効な絵が無く、頭文字だけではノイズになるため） */
+        .pref-row { display: flex; align-items: center; gap: 9px; padding: 11px 13px;
+                    border-bottom: 1px solid #f0f0f0; cursor: pointer; }
+        .pref-row:active { background: #f7f9ff; }
+        /* 県の行に出す種別ごとの件数。アイコンは県ページの集計帯と同じ prefTypeIconHtml を使い、
+           寸法だけ CSS 変数の上書きで小さくする（マークアップは共通のまま）。
+           数字の欄は種別ごとに固定幅なので、アイコンが全行で同じ位置に来る。
+           iPhone SE3（375px）で6種別すべて出しても県名は切れない。 */
+        /* 県名の欄は固定幅にする。flex: 1 のままだと画面が広いPCでは県名の欄だけが伸びて、
+           件数が県名から遠く離れた右端に飛ばされる。幅は4文字の県名（神奈川県・和歌山県・
+           鹿児島県）の実測54pxに余白を足した値。件数の側に margin-right: auto を置くので、
+           余った幅は件数と「›」の間に入り、「›」は今までどおり行の右端に残る。 */
+        .pref-row .lord-main { flex: 0 0 auto; width: 56px; }
+        /* 全国の行だけ県名の欄を固定幅にしない。「全国」は2文字で済む一方、件数は県より桁が多く
+           （6種別で合わせて9ch多い）、56px のままだと行の幅が385px必要になって
+           375px では「›」が画面の外へ出るため（実測）。名前の欄を詰めるとちょうど収まる。 */
+        .pref-row.pref-row-all .lord-main { width: auto; }
+        /* 名前の欄を詰めるだけでは375pxで残りが6pxしかなく、端末によるフォントの幅の差で
+           「›」が画面の外へ出る。全国の行だけ間隔も詰めて30px弱の余りを作る。
+           アイコンと数字は他の行と同じ寸法のまま（詰めるのは隙間だけ）。
+           それでも収まらない端末のために、描いたあとに実測して縮める（fitPrefAllRow）。 */
+        .pref-row.pref-row-all { gap: 6px; }
+        .pref-row.pref-row-all .pref-cnt-line { gap: 3px; }
+        .pref-row.pref-row-all .pref-cnt-cell { gap: 0; }
+        .pref-cnt-line {
+            display: flex; align-items: center; gap: 5px; flex-shrink: 0; font-size: 11px;
+            margin-right: auto;
+            --obj-icon-circle: 15px; --obj-icon-inner: 13.4px; --obj-icon-inner-full: 15px; --obj-icon-square: 13.9px;
+            --mhcard-w: 14px; --mhcard-h: 18px; --mhcard-badge: 11.2px; --mhcard-radius: 3px;
+        }
+        .pref-cnt-cell { display: flex; align-items: center; gap: 1px; }
+        .pref-cnt-n { display: inline-block; color: #546E7A; font-weight: bold;
+                      font-variant-numeric: tabular-nums; }
+        .pref-cnt-n.zero { color: #cfd8dc; }
+        /* 県詳細の集計帯。種別ごとにオブジェクトのアイコンと件数を並べる */
+        .pref-sum { padding: 9px 13px; background: #f7f9fa; border-bottom: 1px solid #f0f0f0;
+                    flex-shrink: 0; touch-action: none; }
+        /* アイコンは種別で縦横比が違う（カード配布だけ縦長のカード画像）。
+           数字の位置を揃えるため、アイコンは元の寸法のまま列の高さだけを合わせて下端に寄せる。
+           アイコン自身に height を掛けると丸アイコンが縦に伸びるので触らない。 */
+        .pref-sum-line { display: flex; gap: 12px; justify-content: space-between;
+                         align-items: flex-end; min-height: calc(var(--mhcard-h) + 20px); }
+        .pref-sum-item { display: flex; flex-direction: column; align-items: center;
+                         justify-content: flex-end; text-align: center; }
+        .pref-sum-v { font-size: 13px; font-weight: bold; color: #546E7A; margin-top: 3px; }
+        /* 0件の種別。周辺検索の結果は圏内に何があるか次第で0件の種別が出るので、
+           アイコンは出したまま数字だけ淡くする（都道府県一覧の .pref-cnt-n.zero と同じ色）。
+           県ページの集計帯は0件の種別を並べないので、この状態にはならない。 */
+        .pref-sum-v.zero { color: #cfd8dc; }
+        /* 一覧の行に出すバッジ。情報シートの os-genrebadge / popup-form-badge / os-cdbadge と同じ見た目を小さくしたもの */
+        .pref-badges { display: flex; flex-direction: column; gap: 2px; align-items: flex-end; flex-shrink: 0; }
+        /* 寸法だけ一覧用に小さくし、色はシート側の定義（popup-form-badge の f-* / os-cdbadge）に任せる。
+           popup-form-badge と併記したときにこちらの font-size / padding が効くよう後に置く。 */
+        .pref-badge { font-size: 9.5px; font-weight: 700; color: #fff; padding: 1px 7px;
+                      border-radius: 9px; white-space: nowrap; line-height: 1.5; }
+        .pref-badge.card { background: #8d6e63; }
+        .pref-badge.round { background: #6A4C93; }
+
+        /* 遺構から探す（第7〜9ビュー）。行の作りは城主・都道府県と同じで、
+           グループ行だけ種別アイコンと同じ28pxの丸に記号を白抜きで置く。 */
+        .rg-ic { width: 28px; height: 28px; border-radius: 50%; flex-shrink: 0;
+                 display: flex; align-items: center; justify-content: center; }
+        .rg-ic svg { width: 19px; height: 19px; display: block; }
+        /* 個別の遺構の行。グループ行（.lord-row）より一段控えめにする */
+        .rt-row { display: flex; align-items: center; gap: 9px; padding: 9px 13px;
+                  border-bottom: 1px solid #f5f5f5; cursor: pointer; }
+        .rt-row:active { background: #f7f9ff; }
+        .rt-dot { width: 16px; height: 16px; border-radius: 50%; flex-shrink: 0; }
+        .rt-name { font-size: 12.5px; color: #333; flex: 1; min-width: 0;
+                   overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+        .rt-g { font-size: 10px; color: #aaa; flex-shrink: 0; }
+        .rt-num { font-size: 11.5px; color: #546E7A; font-weight: bold; flex-shrink: 0; }
+        /* 中分類の行の右端に切り出す「内訳」ボタン。行本体はその中分類の城一覧へ行くので、
+           1つ下の階層（小分類）へ降りる操作はここに分ける。長押しのような隠し操作にせず、
+           何が起きるかをボタンの文字（内訳68種）に出す */
+        .rt-drill { display: flex; align-items: center; gap: 3px; flex-shrink: 0;
+                    border: 1px solid #dbe6ff; background: #f3f6ff; color: #2a5bd7;
+                    border-radius: 13px; padding: 4px 8px 4px 9px; font-size: 10.5px;
+                    font-family: inherit; cursor: pointer; }
+        .rt-drill:active { background: #e3ecff; }
+        /* グループの城をまとめて見る行（第8ビューの先頭）。情報シートの戻り導線
+           （.os-lords-back）と同じ配色にして、遷移する行だと分かるようにする */
+        .rt-all { display: flex; align-items: center; gap: 8px; padding: 10px 13px;
+                  background: #f3f6ff; border-bottom: 1px solid #dbe6ff; color: #2a5bd7;
+                  font-size: 12px; font-weight: bold; cursor: pointer; flex-shrink: 0; }
+
+        /* ══ 遺構の見かた（図解） ══════════════════════════════════════
+           入口は2つ（mock/remains-help-entry-preview.html の案1・案5）。
+             ①「遺構から探す」の見出しの「？」→ 遺構の見かたビュー（分野チップ＋カードの縦並び）
+             ② 情報シートの遺構の語 → その語の1枚をシートの上に重ねる（#rh-pop）
+           寸法は SE3（375×667）を基準にしている。375px ではカードが1列（幅351px、図は351×197px）で、
+           PC 幅では 280px 以上の列に並べる。図の色と線は remains-help.js が入れる（rhf- で始まる class）。 */
+        .rh-q { font-size: 16px; font-weight: bold; color: #2a5bd7; font-family: inherit; }
+        /* 分野チップ。横に送る行なので、パネルの下スワイプより横スクロールを先に通す */
+        .rh-chips { display: flex; gap: 6px; overflow-x: auto; padding: 7px 12px; border-bottom: 1px solid #f0f0f0;
+                    flex-shrink: 0; scrollbar-width: none; touch-action: pan-x; }
+        .rh-chips::-webkit-scrollbar { display: none; }
+        .rh-chip { flex-shrink: 0; font-size: 11.5px; padding: 5px 11px; border-radius: 14px; background: #f2f2f2;
+                   color: #555; border: 0; font-family: inherit; cursor: pointer; white-space: nowrap; }
+        .rh-chip[aria-pressed="true"] { background: var(--g); color: #fff; font-weight: bold; }
+        .rh-chip:disabled { opacity: .35; cursor: default; }
+        .rh-sec { padding: 0 12px 4px; }
+        .rh-sec[hidden], .rh-sub[hidden], .rh-card[hidden] { display: none; }
+        .rh-sec-h { display: flex; align-items: center; gap: 7px; font-size: 15px; font-weight: bold; color: #333;
+                    padding: 14px 0 6px; border-bottom: 2px solid var(--g); }
+        .rh-sec-h::before { content: ''; width: 10px; height: 10px; border-radius: 50%; background: var(--g); flex-shrink: 0; }
+        .rh-sec-h small { margin-left: auto; font-size: 11px; font-weight: normal; color: #999; }
+        .rh-lead { font-size: 11.5px; color: #607D8B; line-height: 1.7; margin: 6px 0 0; }
+        /* 絞り込み中は分野の説明文を畳み、当たったカードを先に見せる */
+        #remains-help-list.filtering .rh-lead { display: none; }
+        .rh-subh { font-size: 12px; font-weight: bold; color: #546E7A; margin: 12px 0 6px; }
+        .rh-cards { display: grid; grid-template-columns: repeat(auto-fill, minmax(280px, 1fr)); gap: 10px; }
+        .rh-card { background: #fff; border-radius: 12px; overflow: hidden; box-shadow: 0 1px 3px rgba(0,0,0,.14);
+                   border-top: 3px solid var(--g); }
+        .rh-fig { background: #FBFAF6; border-bottom: 1px solid #EEE9DF; }
+        .rh-fig svg { display: block; width: 100%; height: auto; }
+        .rh-body { padding: 8px 12px 10px; }
+        .rh-ttl { display: flex; align-items: baseline; gap: 7px; flex-wrap: wrap; }
+        .rh-ttl b { font-size: 15px; color: #333; }
+        .rh-yomi { font-size: 10.5px; color: #607D8B; }
+        .rh-unv { margin-left: auto; font-size: 10px; color: #B71C1C; background: #FDECEA; border-radius: 8px;
+                  padding: 1px 6px; white-space: nowrap; }
+        .rh-txt { font-size: 12.5px; line-height: 1.7; color: #333; margin: 4px 0 0; }
+        /* 情報シートの遺構の語。行の高さを変えないよう、下線だけで押せることを示す */
+        .os-line .rh-w { color: #1a4fb0; text-decoration: underline dotted; text-underline-offset: 2px; cursor: pointer; }
+        /* 語から出す1枚。シート（310）とお気に入りのパレット（320）より上、写真ビューア（9000）より下。
+           下端は下部バーも覆う。PC 幅では図が大きくなりすぎないよう 480px で止める */
+        #rh-pop-dim { display: none; position: fixed; inset: 0; background: rgba(0,0,0,.35); z-index: 330; }
+        #rh-pop-dim.open { display: block; }
+        #rh-pop { display: none; position: fixed; left: 0; right: 0; bottom: 0; margin: 0 auto; max-width: 480px;
+                  max-height: calc(100svh - 24px); background: #fff; border-radius: 16px 16px 0 0;
+                  box-shadow: 0 -4px 16px rgba(0,0,0,.25); z-index: 331; flex-direction: column; font-family: sans-serif; }
+        #rh-pop.open { display: flex; }
+        .rh-pop-head { display: flex; align-items: center; gap: 8px; padding: 10px 6px 6px 14px; flex-shrink: 0; }
+        .rh-pop-title { flex: 1; min-width: 0; font-size: 14px; font-weight: bold; color: #333;
+                        overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+        .rh-pop-x { background: none; border: none; font-size: 24px; color: #bbb; padding: 4px 10px; line-height: 1;
+                    cursor: pointer; font-family: inherit; }
+        .rh-pop-body { overflow-y: auto; overscroll-behavior-y: contain; padding: 0 12px calc(14px + env(safe-area-inset-bottom, 0px)); }
+        .rh-pop-body .rh-sec-h { padding-top: 2px; }
+        .rh-kinds { display: flex; flex-wrap: wrap; gap: 6px; }
+        .rh-kind { font-size: 12px; padding: 8px 12px; border-radius: 16px; border: 1px solid #dbe6ff; background: #f3f6ff;
+                   color: #2a5bd7; font-family: inherit; cursor: pointer; }
+        .rh-back { display: block; margin: 0 0 8px; border: 0; background: none; color: #2a5bd7; font-size: 12.5px;
+                   font-weight: bold; padding: 6px 0; font-family: inherit; cursor: pointer; }
+
+        /* 城主ビューの見出し・絞り込み帯もスクロールしない領域。素通しさせない */
+        .lords-head { display: flex; align-items: center; gap: 8px; padding: 12px 12px 8px; flex-shrink: 0; touch-action: none; }
+        .lords-head-title { font-size: 14px; font-weight: bold; color: #333; flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+        .lords-iconbtn {
+            width: 32px; height: 32px; border: 0; background: #f5f5f5; border-radius: 8px;
+            color: #555; cursor: pointer; display: flex; align-items: center; justify-content: center; flex-shrink: 0;
+        }
+        .lords-filter { padding: 0 12px 8px; flex-shrink: 0; border-bottom: 1px solid #f0f0f0; touch-action: none; }
+        .lords-filter input {
+            width: 100%; height: 34px; border: 1px solid #e3e3e3; border-radius: 17px;
+            padding: 0 12px; font-size: 13px; font-family: inherit; background: #fafafa; color: #333;
+        }
+        /* 絞り込み欄のクリアボタン。メイン画面の #search-clear と同じ振る舞いで、
+           入力があるときだけ出す。type=search の既定ボタンは二重になるので消す。 */
+        .lords-search-wrap { position: relative; }
+        .lords-search-wrap input { padding-right: 34px; }
+        .lords-search-wrap input::-webkit-search-cancel-button { display: none; }
+        .lords-search-clear {
+            display: none; position: absolute; right: 2px; top: 0; height: 34px;
+            background: none; border: 0; font-size: 18px; color: #9E9E9E;
+            cursor: pointer; padding: 0 10px; font-family: inherit;
+        }
+        .lords-search-wrap.has-text .lords-search-clear { display: block; }
+        .lords-chips { display: flex; gap: 6px; margin-top: 7px; flex-wrap: wrap; }
+        .lords-chip {
+            font-size: 11px; padding: 4px 10px; border-radius: 14px; background: #f2f2f2;
+            color: #666; border: 0; cursor: pointer; font-family: inherit;
+        }
+        .lords-chip[aria-pressed="true"] { background: #e3ecff; color: #2a5bd7; font-weight: bold; }
+        /* お気に入りの読み込みで、名前が空の枠（使わない枠）を選べなくする */
+        .lords-chip[disabled] { opacity: .45; cursor: default; }
+        /* バックアップの枠のチップに付ける枠の色。名前が長くても行が崩れないよう幅を止める */
+        .lords-chip .fav-dot { display: inline-block; width: 8px; height: 8px; border-radius: 50%;
+                               margin-right: 5px; vertical-align: -1px; }
+        .lords-chip.fav-kind { max-width: 160px; overflow: hidden; text-overflow: ellipsis;
+                               white-space: nowrap; }
+
+        /* ══ お気に入り ══════════════════════════════════════════════════
+           一覧の行の左端に立てる色帯。付いている枠の数だけ縦に等分する。
+           行の左padding（14px）の中に収まる幅（帯5px＋空き9px＝アイコンの左端14px）なので、
+           マークの有無で行の中身の位置は動かない。 */
+        .fav-stripe { position: absolute; left: 0; top: 0; bottom: 0; width: 5px;
+                      display: flex; flex-direction: column; pointer-events: none; }
+        .fav-stripe span { flex: 1 1 0; }
+
+        /* 情報シートの上端の縁ライン。角丸16pxの内側に沿わせるので本文の高さを食わない。
+           ドラッグハンドルと5px以内で並ぶとハンドルの一部に見えるため、
+           線が出ているときだけヘッダーの上padding を 8px→18px にして逃がす。
+           高さ8pxは一覧の色帯(5px)の1.5倍。ハンドル(y=18〜24)との間隔は10px残るので、
+           上の「5px以内で並べない」条件は太くしたあとも満たしている。 */
+        #obj-sheet-favline { position: absolute; left: 0; right: 0; top: 0; height: 8px;
+                             display: none; overflow: hidden;
+                             border-radius: 16px 16px 0 0; z-index: 2; pointer-events: none; }
+        #obj-sheet-favline span { flex: 1 1 0; }
+        #obj-sheet.has-fav #obj-sheet-favline { display: flex; }
+        /* 線が出ているときのヘッダー。★は付いている枠の色そのもので塗る（updateSheetFav）ため、
+           top:0 のままだと★のボックス上端(y=0〜)が5pxの色ラインの真下に重なり、
+           同じ色どうしが地続き＝線から生えているように見える。
+           ヘッダーを 24px→30px に広げ、ハンドル（上padding）と★・×を6px下げて線から離す。
+           広げた分はそのままドラッグで掴める面積になる（掴む範囲は #obj-sheet-header 全体）。
+           30px は★のボックス(2+19+2=23px)と×のボックス(24px)を top:6px から収める高さで、
+           本文とは重ならない。お気に入りが付いていないときの高さ(24px)は変えない。 */
+        #obj-sheet.has-fav #obj-sheet-header { padding-top: 18px; min-height: 30px; }
+        #obj-sheet.has-fav #obj-fav-btn { top: 6px; }
+        #obj-sheet.has-fav #obj-sheet-close { top: 6px; }
+        /* 登録操作。ヘッダー右の★を押すと枠のパレットが開く（1タップで開き、1タップで付け外し）。
+           位置は閉じる×（right:8px）の左。×を24pxにしてボックスが 24px→26px 幅に広がったので、
+           右からの距離を 36px→38px にして★との間隔（Windows実測で4px）を元のまま保つ。 */
+        #obj-fav-btn { position: absolute; top: 0; right: 38px; background: none; border: none;
+                       font-size: 19px; line-height: 1; cursor: pointer; padding: 2px 6px;
+                       color: #cfcfcf; font-family: inherit; }
+        .fav-pop { position: fixed; z-index: 320; background: #fff; border-radius: 10px;
+                   box-shadow: 0 4px 16px rgba(0,0,0,.22); padding: 6px; display: flex;
+                   flex-direction: column; gap: 2px; min-width: 132px;
+                   /* body 直下に追加するため、指定しないと iOS Safari の既定（セリフ体＝明朝）になる */
+                   font-family: sans-serif; }
+        .fav-pop button { display: flex; align-items: center; gap: 8px; border: 0; background: none;
+                          font-family: inherit; font-size: 12px; color: #333; padding: 7px 8px;
+                          border-radius: 7px; cursor: pointer; text-align: left; white-space: nowrap; }
+        .fav-pop button i { width: 14px; height: 14px; border-radius: 4px; flex-shrink: 0; }
+        /* ✓(U+2713) はフォント依存で細く小さいため SVG で描く。大きさは左の色の四角（14px）に揃える */
+        .fav-pop button .fav-ck { margin-left: auto; padding-left: 6px; display: flex; }
+        .fav-pop button .fav-ck svg { width: 14px; height: 14px; display: block; }
+        .fav-pop .fav-pop-note { font-size: 11px; color: #888; padding: 6px 8px; line-height: 1.6;
+                                 max-width: 180px; }
+        /* 使える枠が2つ以上なら2列に並べる。8枠を1列にすると高さが282pxになり、
+           情報シートのボタンに重なるため（2列×4段で266×146px。実測は mock/fav8-preview.html の 2.） */
+        .fav-pop.cols2 { display: grid; grid-template-columns: 1fr 1fr; column-gap: 2px; }
+        /* 選択モードの「移す」で出す小窓の見出し。2列のときも1段を通して使う */
+        .fav-pop.cols2 .fav-pop-note { grid-column: 1 / -1; max-width: none; padding-bottom: 2px; }
+
+        /* お気に入りの枠の名前の編集ビュー（#nearby-fav-names-view）の行。名前を入れた枠だけが使える（空欄の枠は出さない）。
+           入力は6文字まで。もとは一覧の絞り込みチップが SE3(375px) で2段に収まる上限として決めた値で、
+           一覧を二段構えにしてチップは無くなったが、文字数はそのまま引き継いでいる。
+           8枠すべてに6文字を入れたときの2列のパレットは幅290px（実測）で、375px の画面に収まる。 */
+        .favname-row { display: flex; align-items: center; gap: 9px; padding: 5px 16px; }
+        .favname-sw { width: 20px; height: 20px; border-radius: 6px; flex-shrink: 0; display: flex;
+                      align-items: center; justify-content: center; font-size: 10px; font-weight: 700; }
+        .favname-in { flex: 1; min-width: 0; height: 30px; border: 1px solid #e3e3e3; border-radius: 8px;
+                      background: #fafafa; color: #333; font-size: 13px; font-family: inherit;
+                      padding: 0 10px; box-sizing: border-box; }
+        .favname-cnt { font-size: 11px; color: #999; width: 52px; text-align: right; flex-shrink: 0;
+                       font-variant-numeric: tabular-nums; }
+        /* 行の右端の目。地図に普通に出す／薄く出すの切り替え（中身は updateFavEyes）。
+           欄の幅は flex:1 の入力欄が詰めて空ける。SE3(375px) の内側343pxから
+           色20＋件数52＋目30＋隙間27を引いて入力欄は214px残り、6文字（13px×6＋padding20＝98px）の
+           2倍以上あるので、名前が欠けることはない。
+           薄く出す状態は、目そのものを地図の薄いピンと同じ濃さ（app.js の FAV_DIM_OPACITY）にし、
+           地を灰色にする。消す操作ではないので、取り消し操作（.fxp-btn.danger）の赤は使わない
+           （案は mock/fav-dim-setting-preview.html の案A） */
+        .favname-eye { width: 30px; height: 30px; border: 0; border-radius: 8px; flex-shrink: 0;
+                       background: #f2f2f2; color: #666; display: flex; align-items: center;
+                       justify-content: center; padding: 0; cursor: pointer; }
+        .favname-eye[aria-pressed="true"] { background: #eceff1; color: #455A64; }
+        .favname-eye[aria-pressed="true"] svg { opacity: .35; }
+        .favname-eye:disabled { opacity: .35; cursor: default; }
+        .favname-note { font-size: 11px; color: #999; line-height: 1.7; padding: 2px 16px 10px; }
+        /* 設定の「同期」区画と、端末を追加／端末の管理のビュー（SYNC_MANUAL.md §5.6）。
+           作りは書き出しビュー（.fxp-*）に合わせ、常設のボタンは増やさず設定の中だけに入口を置く */
+        .sync-state { display: flex; align-items: center; gap: 9px; padding: 4px 16px 8px; }
+        .sync-dot { width: 9px; height: 9px; border-radius: 50%; background: #2E7D32; flex-shrink: 0; }
+        .sync-dot.off { background: #bbb; }
+        .sync-txt { font-size: 13px; color: #333; line-height: 1.5; }
+        .sync-txt small { display: block; font-size: 11px; color: #999; margin-top: 2px; }
+        #nearby-sync-add-view, #nearby-sync-devices-view { display: none; flex-direction: column;
+            min-height: 0; height: calc(100svh - 104px); max-height: 100%; }
+        #nearby-sync-add-view.open, #nearby-sync-devices-view.open { display: flex; }
+        .qr-wrap { display: flex; flex-direction: column; align-items: center; padding: 10px 16px 2px; }
+        .qr-box { width: 200px; height: 200px; background: #fff; border: 1px solid #eee; border-radius: 10px;
+                  padding: 8px; box-sizing: border-box; display: flex; align-items: center; justify-content: center; }
+        .qr-box svg { width: 100%; height: 100%; display: block; }
+        .qr-code { font-family: ui-monospace, monospace; font-size: 19px; letter-spacing: 3px;
+                   color: #222; margin-top: 12px; }
+        .qr-cap { font-size: 11px; color: #999; margin-top: 3px; text-align: center; line-height: 1.6; }
+        .qr-timer { font-size: 11px; color: #E65100; margin-top: 8px; }
+        .dev-row { display: flex; align-items: center; gap: 10px; padding: 11px 16px;
+                   border-bottom: 1px solid #f4f4f4; }
+        .dev-n { font-size: 13px; color: #333; min-width: 0; }
+        .dev-n small { display: block; font-size: 11px; color: #999; margin-top: 2px; }
+        .dev-self { font-size: 10px; color: var(--ui-blue); background: #e8f0fe; border-radius: 4px;
+                    padding: 1px 5px; margin-left: 6px; }
+        .dev-x { margin-left: auto; border: 0; background: #f5f5f5; color: #666; font-size: 12px;
+                 border-radius: 8px; padding: 6px 10px; font-family: inherit; flex-shrink: 0; }
+        /* 取り消せない操作だけ赤。この赤が出るのはパネルの中だけで、地図には出ない */
+        .fxp-btn.danger { background: #fdeceb; color: #C62828; font-weight: 600; }
+        /* お気に入り一覧ビュー（メニューパネル内の第10ビュー）。城主・都道府県・遺構と同じ枠組み */
+        #nearby-fav-view { display: none; flex-direction: column; min-height: 0;
+                           height: calc(100svh - 104px); max-height: 100%; }
+        #nearby-fav-view.open { display: flex; }
+        /* 一覧の一段目（枠の一覧）。行は .nearby-item に枠の色の丸と件数と「›」を置く。
+           高さは中身なり（行が少ないのに画面いっぱいまで伸びないように）。最大は二段目と同じ */
+        #nearby-fav-groups-view { display: none; flex-direction: column; min-height: 0;
+                                  max-height: min(100%, calc(100svh - 104px)); }
+        #nearby-fav-groups-view.open { display: flex; }
+        /* 枠の名前の編集ビュー。高さは一覧と同じに固定する（中身が8行だけでも、パネルが途中で切れて見えないように） */
+        #nearby-fav-names-view { display: none; flex-direction: column; min-height: 0; touch-action: none;
+                                 height: calc(100svh - 104px); max-height: 100%; }
+        #nearby-fav-names-view.open { display: flex; }
+        /* 設定の入口ボタン。左に枠の色の点、右に文言 */
+        .fav-names-entry { justify-content: space-between; padding: 0 14px; }
+        #fav-name-dots { display: flex; gap: 4px; align-items: center; }
+        #fav-name-dots i { width: 8px; height: 8px; border-radius: 50%; display: block; }
+        .fav-grp-cnt { font-size: 12px; color: #999; flex-shrink: 0; font-variant-numeric: tabular-nums; }
+        /* 二段目の見出しに付ける枠の色の点 */
+        .fav-title-dot { display: inline-block; width: 10px; height: 10px; border-radius: 50%;
+                         margin-right: 6px; vertical-align: 0; }
+        .fav-empty { padding: 40px 20px; text-align: center; color: #aaa; font-size: 12px; line-height: 1.9; }
+        .fav-empty b { font-size: 34px; color: #e0e0e0; display: block; margin-bottom: 8px; font-weight: normal; }
+        .fav-added { font-size: 10px; color: #bbb; flex-shrink: 0; font-variant-numeric: tabular-nums; }
+        /* ══ お気に入り一覧の選択モード ═══════════════════════════════════
+           行を選んでまとめて外すための面。入っている間はタップが「飛ぶ」から
+           「選ぶ」に変わるので、ヘッダーのボタンを押した色にして見分けられるようにする。
+           チェックは行の右端に20pxの丸で出す。付いていないときも同じ丸を置く
+           （出したり消したりすると、選ぶたびに右端の並びが動く）。 */
+        .lords-iconbtn.on { background: #e3ecff; color: #2a5bd7; }
+        .fav-selck { width: 20px; height: 20px; border-radius: 50%; border: 1.5px solid #d9d9d9;
+                     flex-shrink: 0; display: flex; align-items: center; justify-content: center;
+                     font-size: 12px; line-height: 1; color: transparent; }
+        .nearby-item.fav-on { background: #f3f6ff; }
+        .nearby-item.fav-on .fav-selck { background: var(--ui-blue); border-color: var(--ui-blue); color: #fff; }
+        /* 操作バー。一覧（.lords-scroll）の外に置くので、どれだけ送っても残る。
+           ボタンは書き出しビューのもの（.fxp-btn）をそのまま使う */
+        .fav-selbar { display: none; flex-shrink: 0; gap: 8px; padding: 8px 12px 10px;
+                      border-top: 1px solid #f0f0f0; }
+        #nearby-fav-view.selecting .fav-selbar { display: flex; }
+        .fav-selbar .fxp-btn.sub { flex-shrink: 0; padding: 0 14px; font-size: 12.5px; }
+        .fav-selbar .fxp-btn.danger { flex: 1; min-width: 0; font-size: 13px; }
+        /* お気に入りの書き出しビュー（メニューパネル内の第11ビュー）。
+           TravelPlan の入力ファイル仕様（sample/input-format.md 版1.1）の TSV を作る。
+           形式は TSV だけにしてある（CSV・JSON も仕様は受けるが、選ばせる意味が無い）。
+           版1.1 で role/stay/day/priority が削除されたので、出発地・滞在時間・優先度は聞かない。 */
+        #nearby-fav-export-view { display: none; flex-direction: column; min-height: 0;
+                                  height: calc(100svh - 104px); max-height: 100%; }
+        #nearby-fav-export-view.open { display: flex; }
+        /* 家臣団ビュー（メニューパネル内の第12ビュー）。高さは城主・お気に入りと同じ。
+           中身は retainers/index.html を iframe で出す。iframe の中のスクロールは
+           iframe の文書で完結するので、パネルのスクロール監視（watchScrollerTouchAction）には入れない */
+        #nearby-retainers-view { display: none; flex-direction: column; min-height: 0;
+                                 height: calc(100svh - 104px); max-height: 100%; }
+        #nearby-retainers-view.open { display: flex; }
+        #retainers-frame-wrap { flex: 1; min-height: 0; border-top: 1px solid #f0f0f0; }
+        #retainers-frame-wrap iframe { display: block; width: 100%; height: 100%; border: 0; }
+        .fxp-scroll { overflow-y: auto; flex: 1; min-height: 0; -webkit-overflow-scrolling: touch; }
+        .fxp-sec { font-size: 11px; color: #999; padding: 12px 16px 5px; }
+        .fxp-row { display: flex; align-items: center; gap: 10px; padding: 10px 16px;
+                   font-size: 13px; color: #333; border-bottom: 1px solid #f4f4f4; }
+        .fxp-rt { margin-left: auto; color: #888; font-size: 12px; font-variant-numeric: tabular-nums; }
+        .fxp-dot { width: 10px; height: 10px; border-radius: 50%; flex-shrink: 0; }
+        .fxp-note { font-size: 11px; color: #999; line-height: 1.7; padding: 6px 16px 10px;
+                    border-bottom: 1px solid #f4f4f4; margin: 0; }
+        /* 設定のトグルと同じ見た目。丸は 42-20-2.5*2 = 17px 動く */
+        .fxp-sw { width: 42px; height: 25px; border-radius: 13px; background: #ddd; position: relative;
+                  flex-shrink: 0; margin-left: auto; border: 0; padding: 0; }
+        .fxp-sw.on { background: var(--ui-blue); }
+        .fxp-sw::after { content: ''; position: absolute; top: 2.5px; left: 2.5px; width: 20px; height: 20px;
+                         border-radius: 50%; background: #fff; box-shadow: 0 1px 3px rgba(0,0,0,.25);
+                         transition: left .15s; }
+        .fxp-sw.on::after { left: 19.5px; }
+        .fxp-cnt { font-size: 11.5px; color: #888; text-align: center; padding: 14px 16px 2px; line-height: 1.7; }
+        .fxp-btns { padding: 8px 16px 20px; display: flex; flex-direction: column; gap: 8px; }
+        .fxp-btn { height: 44px; border-radius: 10px; border: 0; font-size: 14px; font-family: inherit;
+                   display: flex; align-items: center; justify-content: center; gap: 7px; }
+        .fxp-btn[disabled] { opacity: .45; }
+        .fxp-btn.primary { background: var(--ui-blue); color: #fff; font-weight: 600; }
+        .fxp-btn.sub { background: #f2f4f7; color: #444; }
+        /* 近い順の起点。「どこからの距離なのか」を一覧の直前に帯で出す。
+           帯は一覧のスクロール領域（.lords-scroll）の外にあるので、一覧をどれだけ
+           送っても出たまま残る（貼り付ける指定は要らない）。
+           起点は検索ピンがあればそこ、無ければ地図の中心（getSearchCenter）で、
+           どちらなのかはアイコンで描き分ける。文字はその地名だけにして、
+           何の値なのかはアイコンに語らせる。並び順に関わらず常に出す。
+           色は上の集計帯（.pref-sum）と同じ #f7f9fa に揃える。 */
+        .dorg { display: flex; align-items: center; gap: 6px; padding: 6px 13px;
+                background: #f7f9fa; border-bottom: 1px solid #f0f0f0;
+                font-size: 11px; flex-shrink: 0; touch-action: none; }
+        .dorg:empty { display: none; }
+        .dorg b { color: #455a64; font-weight: 600; flex: 1; min-width: 0;
+                  white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+        /* 起点が今の地図の中心とずれているときだけ出す取り直しの導線。
+           一覧からオブジェクトを開いて戻ると、地図はそこへ寄ったまま起点は前のところに
+           残るので、その場で今の位置に合わせ直せるようにする。
+           見た目は絞り込み帯の「すべて表示」（.pref-rstbar button）と揃える。 */
+        .dorg button { border: 0; background: #fff; border-radius: 12px; padding: 3px 10px;
+                       font-size: 10.5px; color: #2a5bd7; font-weight: bold;
+                       cursor: pointer; font-family: inherit; flex-shrink: 0; }
+        .lords-scroll { overflow-y: auto; overscroll-behavior-y: contain; touch-action: pan-y; flex: 1; min-height: 0; }
+
+        /* ══ 件数の多い一覧のスクロールバー ═══════════════════════════════
+           指でつまんで動かせるように太くする。対象は行数が数百〜1万件規模になり得る
+           一覧（城主・都道府県・県ページ・周辺検索・検索結果・種別シート）。
+           情報シート本体やメニューのカテゴリ面は行数が知れているので触らない。
+           つまみに最低の高さを与えているのは、1万件を超える城主一覧だと
+           高さ比だけでは数pxになって掴めなくなるため。
+           iOS Safari / Chrome とも ::-webkit-scrollbar を指定すると重ね表示をやめて
+           常時表示の細帯になる。Firefox は scrollbar-width で太くはできないので
+           既定（auto）のまま。 */
+        .lords-scroll::-webkit-scrollbar,
+        #nearby-list::-webkit-scrollbar,
+        .search-col::-webkit-scrollbar { width: 13px; }
+        .lords-scroll::-webkit-scrollbar-track,
+        #nearby-list::-webkit-scrollbar-track,
+        .search-col::-webkit-scrollbar-track { background: transparent; }
+        .lords-scroll::-webkit-scrollbar-thumb,
+        #nearby-list::-webkit-scrollbar-thumb,
+        .search-col::-webkit-scrollbar-thumb {
+            background: #b7c3cf; border-radius: 7px; min-height: 44px;
+            border: 3px solid transparent; background-clip: padding-box;
+        }
+        .lords-scroll::-webkit-scrollbar-thumb:active,
+        #nearby-list::-webkit-scrollbar-thumb:active,
+        .search-col::-webkit-scrollbar-thumb:active { background: #8fa1b3; }
+        .lord-row { display: flex; align-items: center; gap: 9px; padding: 10px 13px; border-bottom: 1px solid #f0f0f0; cursor: pointer; }
+        .lord-row:active { background: #f7f9ff; }
+        .lord-main { flex: 1; min-width: 0; }
+        .lord-name { font-size: 13.5px; font-weight: bold; color: #333; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+        .lord-sub { font-size: 10.5px; color: #999; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+        .lord-num { font-size: 12px; color: #546E7A; font-weight: bold; flex-shrink: 0; }
+        .lord-chev { color: #ccc; font-size: 15px; flex-shrink: 0; }
+        .lords-note { padding: 16px; text-align: center; color: #999; font-size: 13px; }
+        /* 一覧を上限で打ち切ったときの「さらに◯件」。
+           見た目は絞り込み帯の「すべて表示」（.pref-rstbar button）と揃える */
+        .pref-more { display: block; margin: 9px auto 0; border: 0; background: #f2f2f2;
+                     border-radius: 12px; padding: 5px 14px; font-size: 12px; color: #2a5bd7;
+                     font-weight: bold; cursor: pointer; font-family: inherit; }
+        /* 城の情報シートに出す「城主一覧に戻る」導線 */
+        .os-lords-back {
+            display: flex; align-items: center; gap: 6px; margin: 0 0 8px; padding: 7px 10px;
+            background: #f3f6ff; border: 1px solid #dbe6ff; border-radius: 9px;
+            font-size: 11.5px; color: #2a5bd7; cursor: pointer;
+        }
+        /* フッターは #nearby-panel-scroll の外側にある兄弟要素で、本文の
+           overscroll-behavior が掛からない。ここ起点の下スワイプが素通しで
+           ドキュメントに届いていたため touch-action: none で塞ぐ。 */
+        #nearby-panel-footer {
+            display: flex;
+            align-items: stretch;
+            min-height: 52px;
+            touch-action: none;
+            position: sticky;
+            bottom: 0;
+            background: white;
+            box-shadow: 0 -2px 8px rgba(0,0,0,0.15);
+        }
+        /* 検索地点。天気の下・周辺検索の上に置く（2026-10-07 にフッターから移した） */
+        #nearby-search-origin {
+            display: flex;
+            align-items: center;
+            min-height: 40px;
+            margin: 4px 0 2px;
+            padding: 0 10px;
+            gap: 7px;
+            background: #f9f9f9;
+            border-radius: 8px;
+            box-sizing: border-box;
+            overflow: hidden;
+            cursor: pointer;
+            touch-action: manipulation;
+        }
+        #nearby-search-origin.expanded { align-items: flex-start; padding-top: 8px; padding-bottom: 8px; }
+        /* フッター左の検索ボックス。閉じた状態の #search-box と同じ寸法・色にして、
+           メニューを開いても検索ボックスが同じ場所にあるように見せる */
+        #nearby-search-proxy {
+            flex: 1;
+            min-width: 0;
+            display: flex;
+            align-items: center;
+            padding: 0 12px;
+            cursor: text;
+            touch-action: manipulation;
+        }
+        #nearby-search-proxy-icon { color: #9E9E9E; margin-right: 8px; flex-shrink: 0; display: flex; align-items: center; }
+        #nearby-search-proxy-text { font-size: 15px; color: #333; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+        #nearby-search-origin.expanded #nearby-search-origin-text-wrap { overflow: visible; }
+        /* 絵は Googleマップへのリンク。絵だけだと20px角で押しにくいので、行の左端から住所の手前まで
+           （行の左の余白10pxと間隔7pxを取り込む）、行の高さいっぱいを押せる範囲にする */
+        #nearby-search-origin-icon { flex-shrink: 0; display: flex; align-items: center; align-self: stretch; margin: 0 -7px 0 -10px; padding: 0 7px 0 10px; }
+        #nearby-search-origin.expanded #nearby-search-origin-icon { align-items: flex-start; }
+        #nearby-search-origin-label { font-size: 10px; color: #aaa; line-height: 1.2; }
+        #nearby-search-origin-text { font-size: 13px; color: #333; font-weight: 500; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; line-height: 1.3; }
+        #nearby-search-origin.expanded #nearby-search-origin-text { white-space: normal; overflow: visible; text-overflow: unset; }
+        #nearby-close-btn {
+            width: 54px; height: 52px;
+            background: white; border: none;
+            border-left: 2px solid #e0e0e0;
+            border-radius: 0;
+            box-sizing: border-box;
+            cursor: pointer;
+            display: flex; align-items: center; justify-content: center;
+            flex-shrink: 0;
+            color: #555;
+        }
+        #nearby-close-btn:hover { background: #f5f5f5; }
+        #nearby-geolocate-btn {
+            width: 54px; height: 52px;
+            background: white; border: none;
+            border-left: 2px solid #e0e0e0;
+            border-radius: 0;
+            cursor: pointer;
+            display: flex; align-items: center; justify-content: center;
+            flex-shrink: 0;
+            color: #555;
+            touch-action: manipulation;
+        }
+        #nearby-geolocate-btn:hover { background: #f5f5f5; }
+        #nearby-geolocate-btn.geolocate-active {
+            background: var(--ui-blue);
+            color: white;
+        }
+
+        /* ハーフモーダル */
+        /* メインビュー（周辺検索メニュー）は自前のフッターが下部バーの代わりを務めるので、
+           画面下端まで下ろしてバーを覆う。フッターを持たないビュー（一覧・城主・設定）は
+           下部バーの上に載せ、バーが見えるようにする。 */
+        #nearby-panel.open { bottom: 0; }
+        #nearby-panel.open.lifted {
+            bottom: var(--sheet-base);
+            max-height: calc(100svh - var(--sheet-base) - 52px);
+        }
+        #bottom-bar.panel-open { box-shadow: none; }
+        #nearby-panel {
+            position: fixed;
+            bottom: -100%;
+            left: 0; right: 0;
+            background: white;
+            border-radius: 16px 16px 0 0;
+            box-shadow: 0 -4px 16px rgba(0,0,0,0.15);
+            z-index: 300;
+            transition: bottom 0.3s ease;
+            --sheet-base: 52px;
+            max-height: calc(100svh - 52px);
+            display: flex;
+            flex-direction: column;
+            font-family: sans-serif;
+        }
+        #nearby-main-view { display: flex; flex-direction: column; flex: 1; min-height: 0; }
+        /* 設定ビュー。オブジェクト表示の6種別＋食べログのジャンル行（35部門）まで開くと
+           SE3(667px)では入り切らないので、見出しだけ固定して中身をスクロールさせる。
+           枠組みは城主・都道府県ビュー（.lords-head ＋ .lords-scroll）と同じ考え方。
+           見出し側はスクロールしない領域なので、下スワイプを素通しさせない。 */
+        #nearby-settings-view { display: none; flex-direction: column; min-height: 0; touch-action: none; }
+        #nearby-settings-view.open { display: flex; }
+        #settings-scroll {
+            overflow-y: auto; overscroll-behavior-y: contain;
+            touch-action: pan-y;   /* 縦スクロールのみ許可。横パンやピンチを外側へ渡さない */
+            min-height: 0;
+        }
+        #nearby-panel-scroll {
+            overflow-y: auto;
+            overscroll-behavior-y: contain;
+            touch-action: pan-y;   /* 縦スクロールのみ許可。横パンやピンチを外側へ渡さない */
+            flex: 1;
+            min-height: 0;
+        }
+        #nearby-panel-header {
+            display: flex;
+            flex-direction: column;
+            padding: 0 16px 4px;
+            flex-shrink: 0;
+            touch-action: none;
+            cursor: grab;
+        }
+        #nearby-drag-handle {
+            width: 36px; height: 4px;
+            background: var(--color-border-secondary, #ccc);
+            border-radius: 2px;
+        }
+        /* メニュー上部の右端の丸ボタン（お気に入り・設定）。行は space-between なので、
+           ボタンを行に直接2つ置くと、天気ウィジェットが上限幅(266px)で止まる幅の広い画面で
+           お気に入りが天気と設定の中間に浮く。まとめて1つの子にして右端に寄せる */
+        #nearby-head-btns { display: flex; gap: 6px; flex-shrink: 0; }
+        #settings-btn, #fav-entry-btn {
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            width: 36px;
+            height: 36px;
+            background: #f5f5f5;
+            border: 0.5px solid #e0e0e0;
+            border-radius: 50%;
+            color: #555;
+            cursor: pointer;
+            padding: 0;
+            flex-shrink: 0;
+        }
+        #settings-btn:hover, #fav-entry-btn:hover:not(:disabled) { background: #ebebeb; }
+        /* 名前を入れた枠が1つも無いときは押せない（updateFavEntry）。消さずに薄くするのは、
+           消すと設定ボタンの位置が動くため */
+        #fav-entry-btn:disabled { opacity: 0.5; cursor: default; }
+        /* 天気ウィジェット（白背景＋天気別カラーのスタンプアイコン／CSS maskで着色） */
+        /* カードは可変幅（最大86px）。降水量表示を含む「92% 2.7mm」等が
+           選択リング(inset 2px)の内側に収まるように空きスペースへ広げる */
+        #weather-widget { display: flex; flex: 1 1 auto; min-width: 0; max-width: 266px; gap: 4px; }
+        .weather-day-card { flex: 1 1 0; min-width: 0; max-width: 86px; display: flex; flex-direction: column; align-items: center; background: #f5f8ff; border-radius: 8px; padding: 4px 2px 5px; }
+        button.weather-day-card {
+            border: none;
+            appearance: none;
+            -webkit-appearance: none;
+            font: inherit;
+            cursor: pointer;
+            touch-action: manipulation;
+        }
+        .weather-day-card.weather-day-active { box-shadow: inset 0 0 0 2px #90caf9; background: #eef6ff; }
+        .weather-day-label { font-size: 9px; color: #888; line-height: 1; margin-bottom: 2px; }
+        .weather-icon-temp { display: flex; align-items: center; justify-content: center; gap: 2px; }
+        .weather-emoji { width: 32px; height: 32px; flex-shrink: 0;
+            -webkit-mask-size: contain; mask-size: contain;
+            -webkit-mask-repeat: no-repeat; mask-repeat: no-repeat;
+            -webkit-mask-position: center; mask-position: center; }
+        .weather-temp-col { display: flex; flex-direction: column; align-items: flex-start; }
+        .weather-temp-hi { font-size: 11px; font-weight: bold; color: #e05000; line-height: 1.15; }
+        .weather-temp-lo { font-size: 10px; color: #4488cc; line-height: 1.15; }
+        /* 降水確率（案B: アイコン+気温の下に水滴+数字を中央寄せ・確率で色分け） */
+        .weather-pop-row { display: flex; align-items: center; justify-content: center; gap: 1px; margin-top: 2px; }
+        .weather-pop-drop { width: 9px; height: 9px; flex-shrink: 0; }
+        .weather-pop-num { font-size: 10px; line-height: 1; }
+        .weather-precip-num { font-size: 9px; line-height: 1; color: #6b9bd2; margin-left: 2px; }
+        #weather-hourly-panel {
+            display: none;
+            margin: 2px 0 0;
+            padding: 0;
+            max-width: 100%;
+            overflow: hidden;
+            touch-action: pan-x;
+        }
+        #weather-hourly-panel.open { display: block; }
+        .weather-hourly-strip { display: flex; gap: 6px; max-width: 100%; overflow-x: auto; overflow-y: hidden; padding-bottom: 2px; touch-action: pan-x; -webkit-overflow-scrolling: touch; overscroll-behavior-x: contain; }
+        .weather-hourly-strip::-webkit-scrollbar { display: none; }
+        .weather-hourly-strip { user-select: none; -webkit-user-select: none; }
+        @media (hover: hover) and (pointer: fine) {
+            .weather-hourly-strip { cursor: grab; }
+            .weather-hourly-strip.dragging { cursor: grabbing; }
+        }
+        .weather-hourly-card {
+            min-width: 60px;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            background: #f5f8ff;
+            border-radius: 8px;
+            padding: 4px 4px 5px;
+            flex-shrink: 0;
+        }
+        .weather-hourly-time { font-size: 10px; color: #7f8fa4; line-height: 1; margin-bottom: 2px; }
+        .weather-hourly-main { display: flex; align-items: center; justify-content: center; gap: 3px; min-height: 24px; }
+        .weather-hourly-card .weather-emoji { width: 26px; height: 26px; }
+        .weather-hourly-temp { font-size: 12px; font-weight: 700; color: #7f8fa4; line-height: 1; }
+        .weather-hourly-empty { font-size: 11px; color: #8a97a8; padding: 4px 0 2px; }
+        #settings-back-btn, #fav-names-back-btn {
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            width: 30px; height: 30px;
+            background: #f0f0f0;
+            border: none;
+            border-radius: 50%;
+            cursor: pointer;
+            padding: 0;
+            flex-shrink: 0;
+        }
+        #settings-back-btn:hover, #fav-names-back-btn:hover { background: #e0e0e0; }
+        /* オブジェクト表示。都道府県から探すの集計帯（.pref-sum-item）と同じ扱いにする。
+           押して出し入れし、外した種別はグレーに落とす。文字のチェックボックスは使わない。
+           形は周辺検索のカテゴリ（.nearby-cat-item）と同じアイコン上・名前下の縦積みで、
+           6種別を横一列に並べる。SE3(375px)で1列53.8pxとなり、9pxの名前は
+           「マンホールカード配布」を2行に折り返せば全種別が収まる（実測）。
+           列に minmax(0,…) を使うのは、長い名前がその列だけを広げないようにするため。 */
+        #obj-filter-list {
+            display: grid;
+            grid-template-columns: repeat(6, minmax(0, 1fr));
+            gap: 4px;
+            padding: 0 16px 8px;
+        }
+        .objf-item {
+            display: flex; flex-direction: column; align-items: center; gap: 3px;
+            padding: 5px 2px; border-radius: 10px;
+            background: #f7f9fa; cursor: pointer;
+            -webkit-tap-highlight-color: transparent;
+        }
+        .objf-item.off { filter: grayscale(1); opacity: .34; }
+        /* アイコンは種別で縦横比が違う（カード配布だけ縦長のカード画像）。
+           枠の高さを縦長のほうに合わせて固定し、名前の出る位置を6列で揃える。
+           アイコン自身に height を掛けると丸アイコンが縦に伸びるので触らない。 */
+        .objf-ic { height: var(--mhcard-h); display: flex; align-items: center; }
+        /* 文字の主張は周辺検索のカテゴリラベル（.nearby-cat-label）に合わせる。
+           同じ形で並ぶ要素なので、太字や濃い色にするとここだけが浮く。 */
+        .objf-n { font-size: 9px; line-height: 1.3; color: #555; text-align: center;
+                  max-width: 100%; }
+        #nearby-list {
+            overflow-y: auto;
+            overscroll-behavior-y: contain;
+            touch-action: pan-y;
+        }
+        .nearby-item {
+            display: flex;
+            align-items: center;
+            padding: 10px 14px;
+            border-bottom: 1px solid #f0f0f0;
+            cursor: pointer;
+            gap: 10px;
+            position: relative;   /* 左端に立てるお気に入りの色帯（.fav-stripe）の基準 */
+        }
+        .nearby-item:last-child { border-bottom: none; }
+        .nearby-item:hover { background: #f9f9f9; }
+        .nearby-item-icon {
+            width: var(--obj-icon-circle); height: var(--obj-icon-circle);
+            border-radius: 50%;
+            display: flex; align-items: center; justify-content: center;
+            flex-shrink: 0;
+            overflow: hidden;
+            background: #eee;
+        }
+        .nearby-item-icon img { width: var(--obj-icon-inner); height: var(--obj-icon-inner); object-fit: contain; filter: brightness(0) invert(1); }
+        .search-result-icon img { width: var(--obj-icon-inner); height: var(--obj-icon-inner); object-fit: contain; filter: brightness(0) invert(1); }
+        .nearby-item-icon img.icon-full, .search-result-icon img.icon-full { width: var(--obj-icon-inner-full); height: var(--obj-icon-inner-full); }
+        /* 道の駅は地図のピンが紋章そのままの角丸四角なので、一覧側の背景も丸ではなく角丸四角にする。
+           寸法は地図と同じく丸より小さい --obj-icon-square、半径は紋章の角丸（100px原画で約5.5px）を縮めた値。
+           図柄は画像側に余白を持たせてあるので枠いっぱいに置く */
+        .nearby-item-icon.obj-ic-sq, .search-result-icon.obj-ic-sq, #hist-list-popup .hist-ico-type.obj-ic-sq {
+            width: var(--obj-icon-square); height: var(--obj-icon-square); border-radius: 2px; }
+        .nearby-item-icon.obj-ic-sq img, .search-result-icon.obj-ic-sq img, #hist-list-popup .hist-ico-type.obj-ic-sq img {
+            width: 100%; height: 100%; }
+        .nearby-item-text { flex: 1; min-width: 0; }
+        .nearby-item-name { font-size: 13px; font-weight: bold; color: #333; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+        .nearby-item-sub  { font-size: 11px; color: #999; margin-top: 1px; }
+        .nearby-item-dist { font-size: 12px; color: var(--ui-blue); font-weight: bold; flex-shrink: 0; }
+        /* パネルの外側（地図の上）を覆う透明レイヤー。タップで閉じるだけの層なので、
+           ここでのスワイプはブラウザに渡さない（渡すとiOSがドキュメントごとバウンスする）。 */
+        #nearby-overlay {
+            display: none;
+            position: fixed;
+            inset: 0;
+            z-index: 299;
+            touch-action: none;
+        }
+        #nearby-overlay.open { display: block; }
+    </style>
+<style>
+/* ── ここからモック専用（実アプリの CSS は上の <style> をそのまま埋め込み） ── */
+html,body{height:100%;overflow:hidden}
+.mockmap{position:fixed;inset:0;background:
+  radial-gradient(circle at 30% 20%, #e8f0e4 0 22%, transparent 22%),
+  radial-gradient(circle at 72% 58%, #dbe9f4 0 26%, transparent 26%),
+  repeating-linear-gradient(58deg,#f4f2ec 0 26px,#eeece5 26px 28px),#f4f2ec}
+.mockbar{position:fixed;left:0;right:0;bottom:0;height:52px;background:#fff;z-index:301;box-shadow:0 -2px 8px rgba(0,0,0,.12)}
+#nearby-panel{display:flex}
+.lords-chip .newtag{font-size:9px;color:#fff;background:#E53935;border-radius:6px;padding:0 4px;margin-left:4px;font-weight:700}
+/* 案A/B/E 共通: 3行目の建造物（新規） */
+.nearby-item-bldg{display:flex;gap:4px;align-items:flex-start;margin-top:2px;font-size:11px;line-height:1.35;color:#AD1457}
+.nearby-item-bldg .bi{flex:0 0 13px;width:13px;height:13px;border-radius:50%;background:#AD1457;margin-top:1px;display:flex;align-items:center;justify-content:center}
+.nearby-item-bldg .bi svg{width:9px;height:9px}
+.nearby-item-bldg .bt{min-width:0;display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2;overflow:hidden;word-break:break-all}
+.nearby-item-bldg mark{background:#f8bbd0;color:#880E4F;font-weight:700;border-radius:3px;padding:0 1px}
+/* 案C: 名前の行に並べる */
+.nearby-item-name.nm-c{display:flex;flex-wrap:wrap;align-items:baseline;column-gap:6px;white-space:normal;overflow:visible}
+.nm-c .nm{flex:0 1 auto;max-width:100%;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.nm-c .nb{flex:1 1 auto;min-width:0;font-size:11px;font-weight:400;color:#AD1457;line-height:1.35;
+  display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2;overflow:hidden;word-break:break-all}
+.nm-c .nb i{display:inline-block;width:11px;height:11px;border-radius:50%;background:#AD1457;vertical-align:-1px;margin-right:3px;position:relative}
+.nm-c .nb i svg{position:absolute;inset:1.5px;width:8px;height:8px}
+/* 案D: チップ */
+.bchips{display:flex;gap:3px;margin-top:3px;overflow:hidden;white-space:nowrap}
+.bchips span{flex:0 0 auto;font-size:10px;line-height:1.35;padding:0 6px;border-radius:8px;background:#fce4ec;color:#AD1457;font-weight:600}
+.bchips span.more{background:#AD1457;color:#fff}
+.bchips span.hid{display:none}
+.bchips.all{flex-wrap:wrap;white-space:normal;row-gap:3px}
+.bchips.all span{max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+</style></head>
+<body>
+<div class="mockmap"></div>
+<div id="nearby-panel" class="open lifted">
+ <div id="view" class="open">
+  <div class="lords-head">
+   <button class="lords-iconbtn"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><polyline points="15 18 9 12 15 6"/></svg></button>
+   <div class="lords-head-title" id="ttl"></div>
+   <button class="lords-iconbtn" style="font-size:17px;">×</button>
+  </div>
+  <div class="lords-filter" id="flt"></div>
+  <div id="sum"></div>
+  <div class="dorg"><svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="#455a64" stroke-width="2.4"><circle cx="12" cy="12" r="8"/><path d="M12 2v6M12 16v6M2 12h6M16 12h6"/></svg><b>愛知県名古屋市中区</b></div>
+  <div class="lords-scroll" id="list"></div>
+ </div>
+</div>
+<div class="mockbar"></div>
+<script>
+const DATA={"lord": [{"t": "castle", "name": "上山城", "genre": "", "form": "平山城", "addr": "山形県上山市元城内", "b": ["模擬天守"], "near": false, "dist": "1.6km"}, {"t": "castle", "name": "大野城 (越前国)", "genre": "続日本100名城", "form": "平山城", "addr": "福井県大野市城町", "b": ["復興天守"], "near": false, "dist": "5.3km"}, {"t": "castle", "name": "小倉山城 (美濃国)", "genre": "", "form": "平山城", "addr": "岐阜県美濃市−", "b": ["模擬天守", "模擬櫓"], "near": false, "dist": "9.0km"}, {"t": "castle", "name": "神岡城", "genre": "", "form": "崖端城", "addr": "岐阜県飛騨市神岡町城ケ丘", "b": ["模擬天守"], "near": false, "dist": "12.7km"}, {"t": "castle", "name": "郡上八幡城", "genre": "続日本100名城", "form": "平山城", "addr": "岐阜県郡上市八幡町小野", "b": ["模擬天守"], "near": false, "dist": "16.4km"}, {"t": "castle", "name": "小島城 (飛騨国)", "genre": "", "form": "山城", "addr": "岐阜県飛騨市古川町沼町", "b": ["櫓台（天守台）"], "near": false, "dist": "20.1km"}, {"t": "castle", "name": "高山城 (飛騨国)", "genre": "", "form": "平山城", "addr": "岐阜県高山市城山", "b": [], "near": false, "dist": "23.8km"}, {"t": "castle", "name": "鍋山城", "genre": "", "form": "山城", "addr": "岐阜県高山市松之木町", "b": ["櫓台"], "near": false, "dist": "27.5km"}, {"t": "castle", "name": "萩原諏訪城", "genre": "", "form": "平城", "addr": "岐阜県下呂市萩原町萩原", "b": [], "near": false, "dist": "31.2km"}, {"t": "castle", "name": "一柳城", "genre": "", "form": "山城", "addr": "岐阜県関市富之保", "b": ["櫓台"], "near": false, "dist": "34.9km"}, {"t": "castle", "name": "増島城", "genre": "", "form": "平城", "addr": "岐阜県飛騨市古川町片原町", "b": ["天守台", "門"], "near": false, "dist": "38.6km"}, {"t": "castle", "name": "松倉城 (飛騨国)", "genre": "", "form": "山城", "addr": "岐阜県高山市松倉町", "b": [], "near": false, "dist": "42.3km"}, {"t": "castle", "name": "向小島城", "genre": "", "form": "山城", "addr": "岐阜県飛騨市古川町笹ヶ洞", "b": ["櫓台"], "near": false, "dist": "46.0km"}, {"t": "castle", "name": "三枝城", "genre": "", "form": "山城", "addr": "岐阜県高山市上切町", "b": [], "near": false, "dist": "49.7km"}], "pref": [{"t": "castle", "name": "犬山城", "genre": "日本100名城", "form": "平山城", "addr": "愛知県犬山市大字犬山", "b": ["現存天守", "櫓", "門"], "near": false, "dist": "0.9km"}, {"t": "castle", "name": "安城古城", "genre": "", "form": "平城", "addr": "愛知県安城市安城町", "b": [], "near": false, "dist": "3.5km"}, {"t": "michi", "name": "道の駅豊根グリーンポート宮嶋", "addr": "愛知県北設楽郡豊根村大字坂宇場字宮ノ嶋29-3", "b": [], "genre": "", "form": "", "dist": "6.1km"}, {"t": "castle", "name": "長篠城", "genre": "日本100名城", "form": "平山城", "addr": "愛知県新城市長篠", "b": ["移築門（桃牛寺山門）"], "near": false, "dist": "8.7km"}, {"t": "castle", "name": "赤目城", "genre": "", "form": "平城", "addr": "愛知県愛西市赤目町", "b": ["移築門"], "near": false, "dist": "11.3km"}, {"t": "castle", "name": "安祥城", "genre": "", "form": "平城", "addr": "愛知県安城市安城町", "b": [], "near": false, "dist": "13.9km"}, {"t": "michi", "name": "道の駅鳳来三河三石", "addr": "愛知県新城市下吉田字田中106-1", "b": [], "genre": "", "form": "", "dist": "16.5km"}, {"t": "castle", "name": "吉田城 (三河国)", "genre": "続日本100名城", "form": "平城", "addr": "愛知県豊橋市今橋町", "b": ["模擬天守"], "near": false, "dist": "19.1km"}, {"t": "castle", "name": "新居城", "genre": "", "form": "平山城", "addr": "愛知県尾張旭市城山町長池下", "b": ["模擬天守"], "near": false, "dist": "21.7km"}, {"t": "michi", "name": "道の駅田原めっくんはうす", "addr": "愛知県田原市東赤石5-74", "b": [], "genre": "", "form": "", "dist": "24.3km"}, {"t": "castle", "name": "一宮城 (尾張国)", "genre": "", "form": "平城", "addr": "愛知県一宮市本町三丁目", "b": [], "near": false, "dist": "26.9km"}, {"t": "castle", "name": "岩崎城 (尾張国)", "genre": "", "form": "平山城", "addr": "愛知県日進市岩崎町", "b": ["模擬天守"], "near": false, "dist": "29.5km"}], "ncast": 918, "nmichi": 19};
+const M=new URLSearchParams(location.search).get('m')||'lord';
+const FORM={'山城':'f-yamajiro','丘城':'f-okajiro','平城':'f-hirajiro','居館':'f-kyokan','平山城':'f-hirayama','陣屋':'f-jinya','代官所':'f-daikansho'};
+const esc=s=>s.replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+function badges(r){let h='';
+  if(r.genre==='日本100名城') h+='<span class="pref-badge" style="background:#4285F4">100名城</span>';
+  if(r.genre==='続日本100名城') h+='<span class="pref-badge" style="background:#EA4335">続100名城</span>';
+  if(r.form && r.form!=='不明') h+='<span class="pref-badge popup-form-badge '+(FORM[r.form]||'')+'">'+esc(r.form)+'</span>';
+  return h?'<div class="pref-badges">'+h+'</div>':'';}
+function row(r){
+  if(r.t==='michi') return '<div class="nearby-item"><div class="nearby-item-icon obj-ic-sq" style="background:#0B499D"><img src="michi.png" class="icon-full"></div><div class="nearby-item-text"><div class="nearby-item-name">'+esc(r.name)+'</div><div class="nearby-item-sub">'+esc(r.addr)+'</div></div><div class="nearby-item-dist">'+r.dist+'</div></div>';
+  const col=r.genre==='日本100名城'?'#4285F4':r.genre==='続日本100名城'?'#EA4335':'#8A8A8A';
+  const tags=r.b.length?'<div class="bchips all">'+r.b.map(t=>'<span>'+esc(t)+'</span>').join('')+'</div>':'';
+  return '<div class="nearby-item"><div class="nearby-item-icon" style="background:'+col+'"><img src="castle.png" class="icon-full"></div><div class="nearby-item-text"><div class="nearby-item-name">'+esc((r.near?'[近接あり] ':'')+r.name)+'</div><div class="nearby-item-sub">'+esc(r.addr)+'</div>'+tags+'</div>'+badges(r)+'<div class="nearby-item-dist">'+r.dist+'</div></div>';}
+const NEWCHIP='<button class="lords-chip" aria-pressed="false">建造物の多い順<span class="newtag">新</span></button>';
+if(M==='lord'){
+  document.getElementById('ttl').textContent='金森氏（'+DATA.lord.length+'城）';
+  document.getElementById('flt').innerHTML='<div class="lords-search-wrap"><input type="search" readonly placeholder="城名・都道府県・建造物で絞り込み"></div><div class="lords-chips"><button class="lords-chip" aria-pressed="true">近い順</button><button class="lords-chip" aria-pressed="false">都道府県順</button>'+NEWCHIP+'</div>';
+  document.getElementById('list').innerHTML=DATA.lord.map(row).join('')+'<div class="lords-note">全'+DATA.lord.length+'件</div>';
+}else{
+  document.getElementById('ttl').textContent='愛知県';
+  document.getElementById('flt').style.cssText='border-bottom:0;padding-bottom:6px';
+  document.getElementById('flt').innerHTML='<div class="lords-search-wrap"><input type="search" readonly placeholder="名前・住所・建造物で絞り込み"></div>';
+  document.getElementById('sum').outerHTML='<div class="pref-sum"><div class="pref-sum-line"><div class="pref-sum-item"><div class="nearby-item-icon" style="background:#8A8A8A"><img src="castle.png" class="icon-full"></div><div class="pref-sum-v">'+DATA.ncast+'</div></div><div class="pref-sum-item"><div class="nearby-item-icon obj-ic-sq" style="background:#0B499D"><img src="michi.png" class="icon-full"></div><div class="pref-sum-v">'+DATA.nmichi+'</div></div></div></div><div class="lords-filter"><div class="lords-chips" style="margin-top:0"><button class="lords-chip" aria-pressed="false">種別順</button><button class="lords-chip" aria-pressed="false">名前順</button><button class="lords-chip" aria-pressed="true">近い順</button></div></div>';
+  document.getElementById('list').innerHTML=DATA.pref.map(row).join('')+'<div class="lords-note">全'+DATA.pref.length+'件（モック）</div>';
+}
+</script></body></html>
