@@ -182,7 +182,7 @@
             const data = await res.json().catch(() => ({}));
             syncMetaSet({ on: true, stopped: false, rev: {} });
             /* 共有分は参加の応答に載って返るので、ここで GET を投げ直さない */
-            syncApplyKeys(data.keys, false);       // お気に入りはここで混ざる
+            syncApplyKeys(data.keys, false, true); // お気に入りはここで混ざる
             syncDirty.add('favorites');            // 混ざった結果を送り返す
             await syncFlush();
             showToast('この端末を追加しました。画面を読み直します');

@@ -213,7 +213,7 @@
 
     /* サーバーから受け取った分をローカルへ反映する。GET の応答と、参加（join）の応答の
        どちらもこの形で返るので、取り込みは1か所にまとめてある。 */
-    function syncApplyKeys(keys, allowReload) {
+    function syncApplyKeys(keys, allowReload, quiet) {
         let reloadShared = false, reloadDevice = false;
         for (const [sk, r] of Object.entries(keys || {})) {
             const rev = Number(r.rev) || 0;
@@ -245,8 +245,8 @@
         if (reload && allowReload && !sessionStorage.getItem('syncReloaded')) {
             sessionStorage.setItem('syncReloaded', '1');
             syncAskReload();
-        } else if (reloadShared && !allowReload) {
-            syncAskReload();
+        } else if (reloadShared && !allowReload && !quiet) {
+            syncAskReload();   // quiet: 参加（join）は直後に自分で読み直すので出さない
         }
         return reload;
     }
