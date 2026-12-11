@@ -45,24 +45,27 @@
   <div class="fr"><p class="cap"><span class="tag">案C</span>名前の行の右<small>入らなければ次の行へ</small></p>
     <p class="note">城名の右に並べ、収まらない城だけ城名の下の段へ回す（2行まで）。収まる城は高さが増えない。</p>
     <iframe src="remains-bldg-frame.html?v=c&set=bl" title="案C"></iframe></div>
-  <div class="fr"><p class="cap"><span class="tag">案D</span>チップ案<small>3行目にタグで並べる</small></p>
-    <p class="note">建造物の語を1つずつ小さなタグにして<b>1行だけ</b>並べ、入らない分は「+n」。行の高さは常に+約16px。</p>
-    <iframe src="remains-bldg-frame.html?v=d&set=bl" title="案D"></iframe></div>
-  <div class="fr"><p class="cap"><span class="tag rec">案A</span>を「曲輪」の一覧で見た場合<small>12,418城</small></p>
-    <p class="note">建造物を持つ城は約3.5%なので、ほとんどの行は従来のまま。持つ城（五稜郭）だけ3行になる。</p>
-    <iframe src="remains-bldg-frame.html?v=a&set=ku" title="案A（曲輪）"></iframe></div>
+  <div class="fr"><p class="cap"><span class="tag rec">案D</span>チップ案・全部出す<small>3行目にタグで並べ、折り返す</small></p>
+    <p class="note">建造物の語を1つずつ小さなタグにして、<b>省略せず全部</b>並べる（入らなければ折り返す）。628城中601城は1段で76px。</p>
+    <iframe src="remains-bldg-frame.html?v=e&set=bl" title="案D（全部）"></iframe></div>
+  <div class="fr"><p class="cap"><span class="tag rec">案D</span>いちばん高くなるケース<small>二条城ほか</small></p>
+    <p class="note">二条城（14語）は6段で<b>158px</b>（一覧の表示高406pxの約39%）。次点は名島城・八代城・吉田陣屋の3段（109px）。掛川城・名古屋城は2段。</p>
+    <iframe src="remains-bldg-frame.html?v=e&set=ws" title="案D（最大）"></iframe></div>
+  <div class="fr"><p class="cap"><span class="tag rec">案D</span>を「曲輪」の一覧で見た場合<small>12,418城</small></p>
+    <p class="note">建造物を持つ城は約3.5%なので、ほとんどの行は従来のまま（59px）。持つ城（五稜郭）だけタグの行が付く。</p>
+    <iframe src="remains-bldg-frame.html?v=e&set=ku" title="案D（曲輪）"></iframe></div>
 </div>
 
-<div class="box" style="margin-top:16px"><h2>実測値（Playwright・375×667・アプリ本体のCSS）</h2>
+<div class="box" style="margin-top:16px"><h2>実測値（Playwright・375×667・アプリ本体のCSS・建造物を持つ全628城）</h2>
 <table>
-<tr><th>項目</th><th>従来（建造物なし）</th><th>案A／A'（3行）</th><th>案C（名前の行）</th><th>案D（チップ）</th></tr>
+<tr><th>項目</th><th>従来</th><th>案A／A'</th><th>案C</th><th>案D（全部出す）</th></tr>
 <tr><td>行の高さ（建造物なし）</td><td>59px</td><td>59px</td><td>59px</td><td>59px</td></tr>
-<tr><td>行の高さ（建造物あり）</td><td>59px</td><td>76px（1行）／91px（2行）</td><td>59px（名前の行に収まる）／74px／89px</td><td>76px 固定</td></tr>
-<tr><td>一覧の表示高（406px）に入る行数（建造物の一覧）</td><td>約6.9行</td><td>約4.5〜5.3行</td><td>約5.5〜6.9行</td><td>約5.3行</td></tr>
+<tr><td>行の高さ（建造物あり）</td><td>59px</td><td>76px（1行）／91〜93px（2行）</td><td>59px（名前の行に収まる）／74px／89px</td><td>76px（601城）／92〜93px（22城）／109px（3城）／158px（二条城）</td></tr>
+<tr><td>描画＋配置（628城・通常のCPU／4倍遅く）</td><td>28ms／168ms</td><td>47ms／285ms</td><td>49ms／320ms</td><td>37ms／213ms</td></tr>
 <tr><td>文字列の列の幅</td><td colspan="4">187〜196px（バッジ・距離の幅で変わる。実測）</td></tr>
 </table>
-<p style="margin:8px 0 0;color:#555">全628城（建造物あり）に当てはめた見積り（列幅187px時、文字幅は全角 城名13px・建造物11pxで計算）：
-案Aは 1行に収まる 94%・2行 5%・3行以上で省略 1%。案Cは名前の行に収まる 86%（残りは次の段へ回る）。</p>
+<p style="margin:8px 0 0;color:#555">案Dは幅の測定処理が要らず、折り返しはCSSに任せる。長い語のタグ979個のうち、列幅で切れたものは0。4倍遅くした値はスマホ相当の目安で、実機の値ではない。測定は回ごとに多少ぶれる。</p>
+</div>
 </div>
 </div>
 </body></html>
