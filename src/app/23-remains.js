@@ -89,6 +89,11 @@
                '塀・築地', '屋敷・居館', '寺社・祠', 'その他の建物'],
     };
 
+    // 城一覧の絞り込み欄と並べ替えチップに出す分類の短い名前（「石垣の多い順」など）
+    const REMAIN_GROUP_SHORT = { bldg: '建造物', ishi: '石垣', kuruwa: '曲輪', koguchi: '虎口', dorui: '土塁',
+                                 sign: '碑', hori: '堀', mizu: '水利', gunji: '砲台', hakkutsu: '発掘',
+                                 haka: '墓', other: 'その他' };
+
     let remainsIndex = null;    // [{ n, g, id, idx:[城のfeature番号], _n }]（「なし」系は除く）
     let remainsGroups = null;   // [{ id, name, color, toks:[remainsIndex の要素], castles:Set }]
     // center は城一覧の近い順の起点で、遺構を開いた時点で固定する（openLordDetail と同じ扱い）
@@ -97,7 +102,8 @@
                          group: null, sub: null, target: null, center: null, centerPinned: false,
                          listScrollTop: 0, tokScrollTop: 0, subScrollTop: 0, castleScrollTop: 0,
                          restoreListScroll: 0, restoreTokScroll: 0, restoreCastleScroll: 0,
-                         castleRows: [], castleShown: 0 };
+                         castleRows: [], castleShown: 0,
+                         tagGroup: 'bldg' };   // 城一覧の行にタグで出す分類（いま開いている遺構の分類）
 
     function remainGroupOf(tok) {
         // 「なし」「埋没」等の状態語は括弧の対応より先に見る。「埋没（堀」のように
@@ -428,6 +434,7 @@
         }
         remainsState.restoreCastleScroll = restoreView ? (remainsState.castleScrollTop || 0) : 0;
         remainsState.castleIdx = idx;
+        updateRemainsTagGroup();
         // 別の遺構を開いたら絞り込みは持ち越さない
         remainsState.castleQ = '';
         document.getElementById('remains-castle-search').value = '';
@@ -438,6 +445,29 @@
         // 戻ってきたときは継ぎ足した分もそのまま（スクロール位置を戻す先が変わらないように）
         renderRemainsCastles(restoreView);
     }
+    /* いま開いている遺構（分類・中分類・個別の語）の分類を、城一覧のタグの分類にする。
+       あわせて絞り込み欄の文言と並べ替えチップの名前を、その分類に合わせる。 */
+    function updateRemainsTagGroup() {
+        const t = remainsState.target || '';
+        let gid = 'bldg';
+        if (t.startsWith('g:')) gid = t.slice(2);
+        else if (t.startsWith('s:')) gid = t.split(':')[1];
+        else if (t.startsWith('t:')) gid = remainGroupOf(t.slice(2));
+        if (!REMAIN_GROUP_SHORT[gid]) gid = 'other';
+        remainsState.tagGroup = gid;
+        const short = REMAIN_GROUP_SHORT[gid];
+        document.getElementById('remains-castle-search').placeholder = `城名・都道府県・${short}で絞り込み`;
+        const chip = document.querySelector('#nearby-remains-detail-view .lords-chip[data-rs="cnt"]');
+        if (chip) chip.textContent = `${short}の多い順`;
+        // 前の分類のまま「多い順」が選ばれていても、分類が変われば意味が変わるので近い順に戻す
+        if (remainsState.sort === 'cnt' && remainsState.tagGroupSorted !== gid) setRemainsSortQuiet('dist');
+    }
+    function setRemainsSortQuiet(sort) {
+        remainsState.sort = sort;
+        document.querySelectorAll('#nearby-remains-detail-view .lords-chip[data-rs]').forEach(b => {
+            b.setAttribute('aria-pressed', String(b.dataset.rs === sort));
+        });
+    }
     // 城一覧の戻る。開く前に見ていた一覧（分類一覧／中分類の一覧／小分類の一覧）へ帰す
     function backToRemainsGroup() {
         if (remainsState.from === 'list') { backToRemainsList(); return; }
@@ -446,10 +476,8 @@
         backToRemainsList();
     }
     function setRemainsSort(sort) {
-        remainsState.sort = sort;
-        document.querySelectorAll('#nearby-remains-detail-view .lords-chip[data-rs]').forEach(b => {
-            b.setAttribute('aria-pressed', String(b.dataset.rs === sort));
-        });
+        setRemainsSortQuiet(sort);
+        if (sort === 'cnt') remainsState.tagGroupSorted = remainsState.tagGroup;
         renderRemainsCastles();
     }
     function onRemainsCastleSearchInput(v) {
@@ -478,12 +506,12 @@
         }).filter(r => {
             if (!q) return true;
             const p = r.f.properties;
-            return normalizeForSearch(`${p.name || ''} ${r.pref} ${p.address || ''} ${castleBldgNorm(p)}`).includes(q);
+            return normalizeForSearch(`${p.name || ''} ${r.pref} ${p.address || ''} ${castleTagNorm(p, remainsState.tagGroup)}`).includes(q);
         });
         // 城主詳細と同じ並び。近い順は距離だけ、都道府県順は県が先で格付けは県の中での並び
         const rank = r => castleGenreRank(r.f.properties);
         if (remainsState.sort === 'dist') rows.sort((a, b) => a.dist - b.dist);
-        else if (remainsState.sort === 'bldg') rows.sort(castleBldgSorter);
+        else if (remainsState.sort === 'cnt') rows.sort(castleTagSorter(remainsState.tagGroup));
         else rows.sort((a, b) => (PREF_ORDER[a.pref] ?? 99) - (PREF_ORDER[b.pref] ?? 99)
                                  || rank(a) - rank(b)
                                  || LIST_COLLATOR.compare(a.f.properties.name, b.f.properties.name));
@@ -496,7 +524,7 @@
         // 行の作りは城主の城一覧と同じ（castleRowsHtml）。副見出しは住所そのもの
         const shown = Math.min(rows.length, remainsState.castleShown || CASTLE_LIST_CHUNK);
         remainsState.castleShown = shown;
-        list.innerHTML = castleRowsHtml(rows, 0, shown, 'remainsJumpToCastle')
+        list.innerHTML = castleRowsHtml(rows, 0, shown, 'remainsJumpToCastle', remainsState.tagGroup)
             + listFootHtml(shown, rows.length, 'showMoreRemainsCastles', CASTLE_LIST_CHUNK);
         // 通常は先頭から。城を開いて戻ってきたときだけ、開く前の位置へ戻す
         list.scrollTop = remainsState.restoreCastleScroll || 0;
@@ -510,7 +538,7 @@
         const to = Math.min(rows.length, from + CASTLE_LIST_CHUNK);
         if (to <= from) return;
         remainsState.castleShown = to;
-        appendListRows('remains-castle-list', castleRowsHtml(rows, from, to, 'remainsJumpToCastle'),
+        appendListRows('remains-castle-list', castleRowsHtml(rows, from, to, 'remainsJumpToCastle', remainsState.tagGroup),
                        to, rows.length, 'showMoreRemainsCastles', CASTLE_LIST_CHUNK);
     }
 

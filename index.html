@@ -1730,7 +1730,19 @@
         .bchips { display: flex; flex-wrap: wrap; gap: 3px; margin-top: 3px; }
         .bchips span { flex: 0 0 auto; max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
                        font-size: 10px; line-height: 1.35; padding: 0 6px; border-radius: 8px;
-                       background: #fce4ec; color: #AD1457; font-weight: 600; }
+                       background: #f2d9e4; color: #AD1457; font-weight: 600; }
+        /* 分類ごとの色。地色は分類色（REMAIN_GROUP_DEFS）の16%、文字色は地色に対して4.5:1以上になるまで暗くした値 */
+        .bchips.g-sign span     { background: #efefdc; color: #6f6e19; }
+        .bchips.g-koguchi span  { background: #fce7d6; color: #ac4e00; }
+        .bchips.g-ishi span     { background: #e4e8ea; color: #526c78; }
+        .bchips.g-hori span     { background: #dae6f5; color: #1565c0; }
+        .bchips.g-dorui span    { background: #ede8e6; color: #7f6359; }
+        .bchips.g-kuruwa span   { background: #e8e2e1; color: #6d4c41; }
+        .bchips.g-mizu span     { background: #d6ebed; color: #00737e; }
+        .bchips.g-gunji span    { background: #e1dcf0; color: #4527a0; }
+        .bchips.g-hakkutsu span { background: #deeade; color: #2b762f; }
+        .bchips.g-haka span     { background: #e5e0df; color: #5d4037; }
+        .bchips.g-other span    { background: #e9edef; color: #5b6d77; }
         /* パネルの外側（地図の上）を覆う透明レイヤー。タップで閉じるだけの層なので、
            ここでのスワイプはブラウザに渡さない（渡すとiOSがドキュメントごとバウンスする）。 */
         #nearby-overlay {
@@ -2256,7 +2268,7 @@
             <div class="lords-chips">
                 <button class="lords-chip" data-rs="dist" aria-pressed="true"  data-on-click="setRemainsSort" data-pass="arg" data-arg="dist">近い順</button>
                 <button class="lords-chip" data-rs="pref" aria-pressed="false" data-on-click="setRemainsSort" data-pass="arg" data-arg="pref">都道府県順</button>
-                <button class="lords-chip" data-rs="bldg" aria-pressed="false" data-on-click="setRemainsSort" data-pass="arg" data-arg="bldg">建造物の多い順</button>
+                <button class="lords-chip" data-rs="cnt" aria-pressed="false" data-on-click="setRemainsSort" data-pass="arg" data-arg="cnt">建造物の多い順</button>
             </div>
         </div>
         <!-- 近い順の起点。一覧の直前に置く（スクロール領域の外なので送っても残る） -->

@@ -54,19 +54,34 @@
        1,000件なら約170msで、続きは末尾の「さらに表示」で継ぎ足せる。 */
     const CASTLE_LIST_CHUNK = 1000;
 
-    /* ══ 城の建造物（一覧の行に出すタグと、絞り込み・並べ替えの材料） ═══════════
-       「遺構から探す」の分類「建造物」（remainGroupOf が 'bldg' と返す語）を、城ごとに取り出す。
-       行の3行目にタグで全部並べ、絞り込み欄では建造物名でも当たり、城主・遺構の城一覧では
-       「建造物の多い順」の並べ替えにも使う。分類は遺構から探すと同じ関数なので、
-       「建造物」で開いた一覧に出る城と、タグが付く城は一致する。
-       城は properties オブジェクトごとに1度だけ求めて持つ（同じ城は一覧をまたいで何度も描かれる）。 */
-    const BLDG_NONE = Object.freeze([]);
-    const bldgTokenCache = new Map();    // 語 → 建造物か（語は全体で約800種）
-    const castleBldgCache = new WeakMap();   // properties → 建造物の語の並び（遺構の記載順・重複なし）
-    const castleBldgNormCache = new WeakMap();
-    function castleBldgToks(p) {
-        if (!p || !p.remains) return BLDG_NONE;
-        let v = castleBldgCache.get(p);
+    /* ══ 城の遺構のタグ（一覧の行に出すタグと、絞り込み・並べ替えの材料） ═══════════
+       「遺構から探す」の分類（remainGroupOf が返す分類ID）ごとに、城が持つ語を取り出す。
+       行の3行目にその分類の語を全部タグで並べ、絞り込み欄ではその語でも当たり、
+       城主・遺構の城一覧では「<分類>の多い順」の並べ替えにも使う。
+       どの分類のタグを出すかは画面で決める：遺構から探すの城一覧は「いま開いている分類」、
+       それ以外（城主・県・周辺検索・お気に入り・検索結果）は建造物（'bldg'）だけ。
+       分類は遺構から探すと同じ関数なので、分類を開いて出る城と、タグが付く城は一致する。
+       状態語（なし・不明…）と、原典の括弧内の読点で割れた断片（括弧の対応が取れない語）は、
+       語として意味を成さないのでタグにしない。
+       城は properties オブジェクトごと・分類ごとに1度だけ求めて持つ（同じ城は一覧をまたいで何度も描かれる）。 */
+    const TAG_NONE = Object.freeze([]);
+    const tagTokenCache = new Map();         // 語 → 分類ID（タグにしない語は ''）。語は全体で約800種
+    const castleTagCache = {};               // 分類ID → WeakMap(properties → 語の並び（遺構の記載順・重複なし）)
+    const castleTagNormCache = {};           // 同 → 絞り込み用の正規化済み文字列
+    const TAG_BRACKET_OPEN = /[（(]/g, TAG_BRACKET_CLOSE = /[）)]/g;
+    function tagGroupOfToken(tok) {
+        let g = tagTokenCache.get(tok);
+        if (g === undefined) {
+            g = remainGroupOf(tok);
+            if (g === 'none' || (tok.match(TAG_BRACKET_OPEN) || []).length !== (tok.match(TAG_BRACKET_CLOSE) || []).length) g = '';
+            tagTokenCache.set(tok, g);
+        }
+        return g;
+    }
+    function castleTagToks(p, gid) {
+        if (!p || !p.remains) return TAG_NONE;
+        const cache = castleTagCache[gid] || (castleTagCache[gid] = new WeakMap());
+        let v = cache.get(p);
         if (v) return v;
         v = [];
         const seen = new Set();
@@ -74,27 +89,29 @@
             tok = tok.trim();
             if (!tok || seen.has(tok)) continue;
             seen.add(tok);
-            let b = bldgTokenCache.get(tok);
-            if (b === undefined) { b = remainGroupOf(tok) === 'bldg'; bldgTokenCache.set(tok, b); }
-            if (b) v.push(tok);
+            if (tagGroupOfToken(tok) === gid) v.push(tok);
         }
-        if (!v.length) v = BLDG_NONE;
-        castleBldgCache.set(p, v);
+        if (!v.length) v = TAG_NONE;
+        cache.set(p, v);
         return v;
     }
-    // 行の3行目。建造物の無い城・城以外は空（行の高さは増えない）
-    function castleBldgHtml(p) {
-        const t = castleBldgToks(p);
-        return t.length ? `<div class="bchips">${t.map(x => `<span>${attrEscape(x)}</span>`).join('')}</div>` : '';
+    const castleBldgToks = p => castleTagToks(p, 'bldg');
+    // 行の3行目。その分類の語を持たない城・城以外は空（行の高さは増えない）。色は分類ごと（.bchips.g-<ID>）
+    function castleTagsHtml(p, gid) {
+        const t = castleTagToks(p, gid);
+        return t.length ? `<div class="bchips g-${gid}">${t.map(x => `<span>${attrEscape(x)}</span>`).join('')}</div>` : '';
     }
+    const castleBldgHtml = p => castleTagsHtml(p, 'bldg');
     // 絞り込み用の正規化済み文字列（語は空白でつなぐ）
-    function castleBldgNorm(p) {
-        const t = castleBldgToks(p);
+    function castleTagNorm(p, gid) {
+        const t = castleTagToks(p, gid);
         if (!t.length) return '';
-        let n = castleBldgNormCache.get(p);
-        if (n === undefined) { n = normalizeForSearch(t.join(' ')); castleBldgNormCache.set(p, n); }
+        const cache = castleTagNormCache[gid] || (castleTagNormCache[gid] = new WeakMap());
+        let n = cache.get(p);
+        if (n === undefined) { n = normalizeForSearch(t.join(' ')); cache.set(p, n); }
         return n;
     }
+    const castleBldgNorm = p => castleTagNorm(p, 'bldg');
     /* 一覧の絞り込みの照合（名前・住所に加えて、城は建造物名でも当てる）。
        q は正規化済み。県ページ・周辺検索・お気に入りが同じ判定を使う。 */
     function itemMatchesQ(item, q) {
@@ -105,7 +122,7 @@
     /* 城一覧の行。城主（renderLordCastles）と遺構（renderRemainsCastles）で同じ作りなので、
        行を作るところだけ切り出して継ぎ足しからも呼べるようにする。
        jump は行をタップしたときに呼ぶ関数名で、呼ぶ側が渡す（飛んだ後の戻り導線が違うため）。 */
-    function castleRowsHtml(rows, from, to, jump) {
+    function castleRowsHtml(rows, from, to, jump, gid = 'bldg') {
         let out = '';
         for (let i = from; i < to; i++) {
             const r = rows[i];
@@ -121,7 +138,7 @@
                 <div class="nearby-item-text">
                     <div class="nearby-item-name">${attrEscape(p.coordOffset ? '[近接あり] ' + p.name : p.name)}</div>
                     <div class="nearby-item-sub">${attrEscape(p.address || r.pref)}</div>
-                    ${castleBldgHtml(p)}
+                    ${castleTagsHtml(p, gid)}
                 </div>
                 ${prefBadgesHtml({ type: 'castle', properties: p })}
                 <div class="nearby-item-dist">${distStr}</div>
@@ -130,9 +147,9 @@
         return out;
     }
 
-    // 「建造物の多い順」。同じ数なら近い順（建造物の無い城は末尾で、そこも近い順）
-    function castleBldgSorter(a, b) {
-        return castleBldgToks(b.f.properties).length - castleBldgToks(a.f.properties).length || a.dist - b.dist;
+    // 「<分類>の多い順」。同じ数なら近い順（その語を持たない城は末尾で、そこも近い順）
+    function castleTagSorter(gid) {
+        return (a, b) => castleTagToks(b.f.properties, gid).length - castleTagToks(a.f.properties, gid).length || a.dist - b.dist;
     }
 
     /* keepShown を立てて呼ぶと、継ぎ足した分（lordsState.castleShown）を保つ。
@@ -162,7 +179,7 @@
            都道府県順は県が先で、格付けは同じ県の中での並びに使う。 */
         const rank = r => castleGenreRank(r.f.properties);
         if (lordsState.sort === 'dist') rows.sort((a, b) => a.dist - b.dist);
-        else if (lordsState.sort === 'bldg') rows.sort(castleBldgSorter);
+        else if (lordsState.sort === 'bldg') rows.sort(castleTagSorter('bldg'));
         else rows.sort((a, b) => (PREF_ORDER[a.pref] ?? 99) - (PREF_ORDER[b.pref] ?? 99)
                                  || rank(a) - rank(b)
                                  || LIST_COLLATOR.compare(a.f.properties.name, b.f.properties.name));
