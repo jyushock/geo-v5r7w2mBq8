@@ -246,15 +246,15 @@
             sessionStorage.setItem('syncReloaded', '1');
             syncAskReload();
         } else if (reloadShared && !allowReload) {
-            showToast('他の端末で表示設定が変わりました。次に開き直したときに反映されます');
+            syncAskReload();
         }
         return reload;
     }
 
     /* 他の端末の設定を取り込んだとき、読み直して反映するかを尋ねる。
        勝手に読み直すと、開いた数秒後に画面が切り替わる「謎の更新」に見えるため。
-       「更新」を押したときだけ読み直す。「キャンセル」なら今の画面のまま使い、
-       取り込んだ設定は次に開き直したときから効く。 */
+       「更新」を押したときだけ読み直す。閉じる手段は置かず、押されるまで残す
+       （手動で再起動させる手間をなくすため）。 */
     function syncAskReload() {
         if (document.getElementById('sync-reload-dlg')) return;
         const back = document.createElement('div');
@@ -269,16 +269,12 @@
         msg.style.cssText = 'margin:0 0 16px;font-size:14px;line-height:1.6;color:#333;';
         const row = document.createElement('div');
         row.style.cssText = 'display:flex;gap:8px;';
-        const cancel = document.createElement('button');
-        cancel.className = 'fxp-btn sub';
-        cancel.textContent = 'キャンセル';
         const ok = document.createElement('button');
         ok.className = 'fxp-btn primary';
         ok.textContent = '更新';
-        [cancel, ok].forEach(b => { b.style.flex = '1'; b.style.height = '40px'; });
-        cancel.addEventListener('click', () => back.remove());
+        [ok].forEach(b => { b.style.flex = '1'; b.style.height = '40px'; });
         ok.addEventListener('click', () => location.reload());
-        row.append(cancel, ok);
+        row.append(ok);
         box.append(msg, row);
         back.append(box);
         document.body.append(back);
