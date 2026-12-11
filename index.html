@@ -1725,6 +1725,12 @@
         .nearby-item-name { font-size: 13px; font-weight: bold; color: #333; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
         .nearby-item-sub  { font-size: 11px; color: #999; margin-top: 1px; }
         .nearby-item-dist { font-size: 12px; color: var(--ui-blue); font-weight: bold; flex-shrink: 0; }
+        /* 城の建造物（行の3行目に全部並べるタグ。入らなければ折り返す）。
+           色は遺構から探すの分類「建造物」の色（#AD1457）。高さが増えるのは建造物を持つ城の行だけ */
+        .bchips { display: flex; flex-wrap: wrap; gap: 3px; margin-top: 3px; }
+        .bchips span { flex: 0 0 auto; max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
+                       font-size: 10px; line-height: 1.35; padding: 0 6px; border-radius: 8px;
+                       background: #fce4ec; color: #AD1457; font-weight: 600; }
         /* パネルの外側（地図の上）を覆う透明レイヤー。タップで閉じるだけの層なので、
            ここでのスワイプはブラウザに渡さない（渡すとiOSがドキュメントごとバウンスする）。 */
         #nearby-overlay {
@@ -2127,12 +2133,13 @@
         <div class="lords-filter">
             <div class="lords-search-wrap">
                 <input id="lord-castle-search" type="search" autocomplete="off"
-                       placeholder="城名・都道府県で絞り込み" data-on-input="onLordCastleSearchInput" data-pass="value">
+                       placeholder="城名・都道府県・建造物で絞り込み" data-on-input="onLordCastleSearchInput" data-pass="value">
                 <button class="lords-search-clear" data-on-click="clearLordCastleSearch" title="クリア">×</button>
             </div>
             <div class="lords-chips">
-                <button class="lords-chip" aria-pressed="true"  data-on-click="setLordCastleSort" data-pass="arg" data-arg="dist">近い順</button>
-                <button class="lords-chip" aria-pressed="false" data-on-click="setLordCastleSort" data-pass="arg" data-arg="pref">都道府県順</button>
+                <button class="lords-chip" data-ls="dist" aria-pressed="true"  data-on-click="setLordCastleSort" data-pass="arg" data-arg="dist">近い順</button>
+                <button class="lords-chip" data-ls="pref" aria-pressed="false" data-on-click="setLordCastleSort" data-pass="arg" data-arg="pref">都道府県順</button>
+                <button class="lords-chip" data-ls="bldg" aria-pressed="false" data-on-click="setLordCastleSort" data-pass="arg" data-arg="bldg">建造物の多い順</button>
             </div>
             <div class="lord-sub" id="lord-detail-variants" style="margin-top:6px;"></div>
         </div>
@@ -2167,7 +2174,7 @@
         <div class="lords-filter" style="border-bottom:0; padding-bottom:6px;">
             <div class="lords-search-wrap">
                 <input id="pref-item-search" type="search" autocomplete="off"
-                       placeholder="名前・住所で絞り込み" data-on-input="onPrefSearchInput" data-pass="value">
+                       placeholder="名前・住所・建造物で絞り込み" data-on-input="onPrefSearchInput" data-pass="value">
                 <button class="lords-search-clear" data-on-click="clearPrefSearch" title="クリア">×</button>
             </div>
         </div>
@@ -2243,12 +2250,13 @@
         <div class="lords-filter">
             <div class="lords-search-wrap">
                 <input id="remains-castle-search" type="search" autocomplete="off"
-                       placeholder="城名・都道府県で絞り込み" data-on-input="onRemainsCastleSearchInput" data-pass="value">
+                       placeholder="城名・都道府県・建造物で絞り込み" data-on-input="onRemainsCastleSearchInput" data-pass="value">
                 <button class="lords-search-clear" data-on-click="clearRemainsCastleSearch" title="クリア">×</button>
             </div>
             <div class="lords-chips">
                 <button class="lords-chip" data-rs="dist" aria-pressed="true"  data-on-click="setRemainsSort" data-pass="arg" data-arg="dist">近い順</button>
                 <button class="lords-chip" data-rs="pref" aria-pressed="false" data-on-click="setRemainsSort" data-pass="arg" data-arg="pref">都道府県順</button>
+                <button class="lords-chip" data-rs="bldg" aria-pressed="false" data-on-click="setRemainsSort" data-pass="arg" data-arg="bldg">建造物の多い順</button>
             </div>
         </div>
         <!-- 近い順の起点。一覧の直前に置く（スクロール領域の外なので送っても残る） -->
@@ -2332,7 +2340,7 @@
         <div class="lords-filter">
             <div class="lords-search-wrap">
                 <input id="fav-item-search" type="search" autocomplete="off"
-                       placeholder="名前・住所で絞り込み" data-on-input="onFavSearchInput" data-pass="value">
+                       placeholder="名前・住所・建造物で絞り込み" data-on-input="onFavSearchInput" data-pass="value">
                 <button class="lords-search-clear" data-on-click="clearFavSearch" title="クリア">×</button>
             </div>
             <div class="lords-chips">
@@ -2498,7 +2506,7 @@
     <div class="lords-filter" style="border-bottom:0; padding-bottom:6px;">
         <div class="lords-search-wrap">
             <input id="nearby-item-search" type="search" autocomplete="off"
-                   placeholder="名前・住所で絞り込み" data-on-input="onNearbySearchInput" data-pass="value">
+                   placeholder="名前・住所・建造物で絞り込み" data-on-input="onNearbySearchInput" data-pass="value">
             <button class="lords-search-clear" data-on-click="clearNearbySearch" title="クリア">×</button>
         </div>
     </div>

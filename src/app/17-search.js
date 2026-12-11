@@ -288,7 +288,7 @@
                 const badge = item.type === 'shop' ? shopGenreBadgeHtml(item.properties, 'sr-genre') : '';
                 // お気に入りの色帯。周辺検索・都道府県・城主・遺構・お気に入り一覧と同じ出しかた
                 // （左padding 10px の中に帯5px＋空き5pxで収まるので、印の有無で中身の位置は動かない）
-                div.innerHTML = `${favStripeHtml(item.type, item.properties, item.coords)}${iconPart}<div class="search-result-text"><div class="search-result-name">${itemDisplayName(item)}</div><div class="search-result-sub">${badge}${subText}</div></div>`;
+                div.innerHTML = `${favStripeHtml(item.type, item.properties, item.coords)}${iconPart}<div class="search-result-text"><div class="search-result-name">${itemDisplayName(item)}</div><div class="search-result-sub">${badge}${subText}</div>${item.type === 'castle' ? castleBldgHtml(item.properties) : ''}</div>`;
                 // 飛んだ先から戻れるよう、この結果一覧そのもの（両列とワード）を持たせて渡す
                 div.addEventListener('click', () => searchJumpToItem(item, localItems, placeItems));
                 col.appendChild(div);

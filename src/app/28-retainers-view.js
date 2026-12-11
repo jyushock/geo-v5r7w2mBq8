@@ -109,8 +109,7 @@
     function favApplyChipFilter(rows) {
         const q = normalizeForSearch((favState.q || '').trim());
         if (favState.kind !== 'all') rows = rows.filter(r => r.mk.includes(Number(favState.kind)));
-        if (q) rows = rows.filter(r => (r.item._normLabel || '').includes(q)
-                                    || (r.item._normSub || '').includes(q));
+        if (q) rows = rows.filter(r => itemMatchesQ(r.item, q));
         return rows;
     }
     /* 並べ替えチップの選択で並べる。一覧と書き出しが同じ順序になるよう1か所に置く

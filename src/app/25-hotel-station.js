@@ -250,8 +250,7 @@
         const rows = [];
         for (const item of nearbyAllResults) {
             if (!nearbyTypeFilter.has(item.type)) continue;
-            if (q && !(item._normLabel || '').includes(q)
-                  && !(item._normSub || '').includes(q)) continue;
+            if (q && !itemMatchesQ(item, q)) continue;
             // 絞り込み中は、検索結果と同じく「店名以外のどこで当たったか」を添える
             rows.push({ item, part: (q && item.type === 'shop') ? shopMatchedPart(item.properties, q) : null });
         }
@@ -272,6 +271,7 @@
                 <div class="nearby-item-text">
                     <div class="nearby-item-name">${attrEscape(itemDisplayName(item))}</div>
                     <div class="nearby-item-sub">${matchNoteHtml(null, r.part)}${attrEscape(item.sub || '')}</div>
+                    ${item.type === 'castle' ? castleBldgHtml(item.properties) : ''}
                 </div>
                 ${prefBadgesHtml(item)}
                 <div class="nearby-item-dist">${distStr}</div>

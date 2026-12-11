@@ -155,6 +155,7 @@
                 <div class="nearby-item-text">
                     <div class="nearby-item-name">${attrEscape(itemDisplayName(item))}</div>
                     <div class="nearby-item-sub">${attrEscape(item.sub || '')}</div>
+                    ${item.type === 'castle' ? castleBldgHtml(item.properties) : ''}
                 </div>
                 ${prefBadgesHtml(item)}
                 ${favState.sort === 'at' ? `<div class="fav-added">${favDateText(r.at)}</div>`

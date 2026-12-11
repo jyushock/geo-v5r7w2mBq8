@@ -5359,7 +5359,7 @@ map.on('zoomend', () => { isZooming = false; });
                 const badge = item.type === 'shop' ? shopGenreBadgeHtml(item.properties, 'sr-genre') : '';
                 // お気に入りの色帯。周辺検索・都道府県・城主・遺構・お気に入り一覧と同じ出しかた
                 // （左padding 10px の中に帯5px＋空き5pxで収まるので、印の有無で中身の位置は動かない）
-                div.innerHTML = `${favStripeHtml(item.type, item.properties, item.coords)}${iconPart}<div class="search-result-text"><div class="search-result-name">${itemDisplayName(item)}</div><div class="search-result-sub">${badge}${subText}</div></div>`;
+                div.innerHTML = `${favStripeHtml(item.type, item.properties, item.coords)}${iconPart}<div class="search-result-text"><div class="search-result-name">${itemDisplayName(item)}</div><div class="search-result-sub">${badge}${subText}</div>${item.type === 'castle' ? castleBldgHtml(item.properties) : ''}</div>`;
                 // 飛んだ先から戻れるよう、この結果一覧そのもの（両列とワード）を持たせて渡す
                 div.addEventListener('click', () => searchJumpToItem(item, localItems, placeItems));
                 col.appendChild(div);
@@ -6277,8 +6277,8 @@ map.on('zoomend', () => { isZooming = false; });
 
     function setLordCastleSort(sort) {
         lordsState.sort = sort;
-        document.querySelectorAll('#nearby-lord-detail-view .lords-chip').forEach((b, i) => {
-            b.setAttribute('aria-pressed', String((i === 0) === (sort === 'dist')));
+        document.querySelectorAll('#nearby-lord-detail-view .lords-chip[data-ls]').forEach(b => {
+            b.setAttribute('aria-pressed', String(b.dataset.ls === sort));
         });
         renderLordCastles();
     }
@@ -6345,6 +6345,54 @@ map.on('zoomend', () => { isZooming = false; });
        1,000件なら約170msで、続きは末尾の「さらに表示」で継ぎ足せる。 */
     const CASTLE_LIST_CHUNK = 1000;
 
+    /* ══ 城の建造物（一覧の行に出すタグと、絞り込み・並べ替えの材料） ═══════════
+       「遺構から探す」の分類「建造物」（remainGroupOf が 'bldg' と返す語）を、城ごとに取り出す。
+       行の3行目にタグで全部並べ、絞り込み欄では建造物名でも当たり、城主・遺構の城一覧では
+       「建造物の多い順」の並べ替えにも使う。分類は遺構から探すと同じ関数なので、
+       「建造物」で開いた一覧に出る城と、タグが付く城は一致する。
+       城は properties オブジェクトごとに1度だけ求めて持つ（同じ城は一覧をまたいで何度も描かれる）。 */
+    const BLDG_NONE = Object.freeze([]);
+    const bldgTokenCache = new Map();    // 語 → 建造物か（語は全体で約800種）
+    const castleBldgCache = new WeakMap();   // properties → 建造物の語の並び（遺構の記載順・重複なし）
+    const castleBldgNormCache = new WeakMap();
+    function castleBldgToks(p) {
+        if (!p || !p.remains) return BLDG_NONE;
+        let v = castleBldgCache.get(p);
+        if (v) return v;
+        v = [];
+        const seen = new Set();
+        for (let tok of String(p.remains).split(/[、,]/)) {
+            tok = tok.trim();
+            if (!tok || seen.has(tok)) continue;
+            seen.add(tok);
+            let b = bldgTokenCache.get(tok);
+            if (b === undefined) { b = remainGroupOf(tok) === 'bldg'; bldgTokenCache.set(tok, b); }
+            if (b) v.push(tok);
+        }
+        if (!v.length) v = BLDG_NONE;
+        castleBldgCache.set(p, v);
+        return v;
+    }
+    // 行の3行目。建造物の無い城・城以外は空（行の高さは増えない）
+    function castleBldgHtml(p) {
+        const t = castleBldgToks(p);
+        return t.length ? `<div class="bchips">${t.map(x => `<span>${attrEscape(x)}</span>`).join('')}</div>` : '';
+    }
+    // 絞り込み用の正規化済み文字列（語は空白でつなぐ）
+    function castleBldgNorm(p) {
+        const t = castleBldgToks(p);
+        if (!t.length) return '';
+        let n = castleBldgNormCache.get(p);
+        if (n === undefined) { n = normalizeForSearch(t.join(' ')); castleBldgNormCache.set(p, n); }
+        return n;
+    }
+    /* 一覧の絞り込みの照合（名前・住所に加えて、城は建造物名でも当てる）。
+       q は正規化済み。県ページ・周辺検索・お気に入りが同じ判定を使う。 */
+    function itemMatchesQ(item, q) {
+        return (item._normLabel || '').includes(q) || (item._normSub || '').includes(q)
+            || (item.type === 'castle' && castleBldgNorm(item.properties).includes(q));
+    }
+
     /* 城一覧の行。城主（renderLordCastles）と遺構（renderRemainsCastles）で同じ作りなので、
        行を作るところだけ切り出して継ぎ足しからも呼べるようにする。
        jump は行をタップしたときに呼ぶ関数名で、呼ぶ側が渡す（飛んだ後の戻り導線が違うため）。 */
@@ -6364,12 +6412,18 @@ map.on('zoomend', () => { isZooming = false; });
                 <div class="nearby-item-text">
                     <div class="nearby-item-name">${attrEscape(p.coordOffset ? '[近接あり] ' + p.name : p.name)}</div>
                     <div class="nearby-item-sub">${attrEscape(p.address || r.pref)}</div>
+                    ${castleBldgHtml(p)}
                 </div>
                 ${prefBadgesHtml({ type: 'castle', properties: p })}
                 <div class="nearby-item-dist">${distStr}</div>
             </div>`;
         }
         return out;
+    }
+
+    // 「建造物の多い順」。同じ数なら近い順（建造物の無い城は末尾で、そこも近い順）
+    function castleBldgSorter(a, b) {
+        return castleBldgToks(b.f.properties).length - castleBldgToks(a.f.properties).length || a.dist - b.dist;
     }
 
     /* keepShown を立てて呼ぶと、継ぎ足した分（lordsState.castleShown）を保つ。
@@ -6392,13 +6446,14 @@ map.on('zoomend', () => { isZooming = false; });
         }).filter(r => {
             if (!q) return true;
             const p = r.f.properties;
-            return normalizeForSearch(`${p.name || ''} ${r.pref} ${p.address || ''}`).includes(q);
+            return normalizeForSearch(`${p.name || ''} ${r.pref} ${p.address || ''} ${castleBldgNorm(p)}`).includes(q);
         });
         /* 選んだ基準をそのまま第一キーにする。近い順は距離だけで並べ、100名城で束ねない
            （束ねると「いま近いのはどれか」が分からなくなり、近い順にした意味が消えるため）。
            都道府県順は県が先で、格付けは同じ県の中での並びに使う。 */
         const rank = r => castleGenreRank(r.f.properties);
         if (lordsState.sort === 'dist') rows.sort((a, b) => a.dist - b.dist);
+        else if (lordsState.sort === 'bldg') rows.sort(castleBldgSorter);
         else rows.sort((a, b) => (PREF_ORDER[a.pref] ?? 99) - (PREF_ORDER[b.pref] ?? 99)
                                  || rank(a) - rank(b)
                                  || LIST_COLLATOR.compare(a.f.properties.name, b.f.properties.name));
@@ -7000,6 +7055,7 @@ map.on('zoomend', () => { isZooming = false; });
                 <div class="nearby-item-text">
                     <div class="nearby-item-name">${attrEscape(itemDisplayName(item))}</div>
                     <div class="nearby-item-sub">${matchNoteHtml(null, r.part)}${attrEscape(item.sub || '')}</div>
+                    ${item.type === 'castle' ? castleBldgHtml(item.properties) : ''}
                 </div>
                 ${prefBadgesHtml(item)}
                 <div class="nearby-item-dist">${distStr}</div>
@@ -7023,8 +7079,7 @@ map.on('zoomend', () => { isZooming = false; });
         for (const t of types) {
             for (const item of (prefIndex[name][t] || [])) {
                 if (!prefGenrePass(item)) continue;   // 食べログの部門で絞る（2段目）
-                if (q && !(item._normLabel || '').includes(q)
-                      && !(item._normSub || '').includes(q)) continue;
+                if (q && !itemMatchesQ(item, q)) continue;
                 const c = item.coords;
                 // 絞り込み中は、検索結果と同じく「店名以外のどこで当たったか」を添える
                 rows.push({ item, dist: calcDist(center.lat, center.lng, c[1], c[0]),
@@ -7610,11 +7665,12 @@ map.on('zoomend', () => { isZooming = false; });
         }).filter(r => {
             if (!q) return true;
             const p = r.f.properties;
-            return normalizeForSearch(`${p.name || ''} ${r.pref} ${p.address || ''}`).includes(q);
+            return normalizeForSearch(`${p.name || ''} ${r.pref} ${p.address || ''} ${castleBldgNorm(p)}`).includes(q);
         });
         // 城主詳細と同じ並び。近い順は距離だけ、都道府県順は県が先で格付けは県の中での並び
         const rank = r => castleGenreRank(r.f.properties);
         if (remainsState.sort === 'dist') rows.sort((a, b) => a.dist - b.dist);
+        else if (remainsState.sort === 'bldg') rows.sort(castleBldgSorter);
         else rows.sort((a, b) => (PREF_ORDER[a.pref] ?? 99) - (PREF_ORDER[b.pref] ?? 99)
                                  || rank(a) - rank(b)
                                  || LIST_COLLATOR.compare(a.f.properties.name, b.f.properties.name));
@@ -8265,8 +8321,7 @@ map.on('zoomend', () => { isZooming = false; });
         const rows = [];
         for (const item of nearbyAllResults) {
             if (!nearbyTypeFilter.has(item.type)) continue;
-            if (q && !(item._normLabel || '').includes(q)
-                  && !(item._normSub || '').includes(q)) continue;
+            if (q && !itemMatchesQ(item, q)) continue;
             // 絞り込み中は、検索結果と同じく「店名以外のどこで当たったか」を添える
             rows.push({ item, part: (q && item.type === 'shop') ? shopMatchedPart(item.properties, q) : null });
         }
@@ -8287,6 +8342,7 @@ map.on('zoomend', () => { isZooming = false; });
                 <div class="nearby-item-text">
                     <div class="nearby-item-name">${attrEscape(itemDisplayName(item))}</div>
                     <div class="nearby-item-sub">${matchNoteHtml(null, r.part)}${attrEscape(item.sub || '')}</div>
+                    ${item.type === 'castle' ? castleBldgHtml(item.properties) : ''}
                 </div>
                 ${prefBadgesHtml(item)}
                 <div class="nearby-item-dist">${distStr}</div>
@@ -9577,8 +9633,7 @@ map.on('zoomend', () => { isZooming = false; });
     function favApplyChipFilter(rows) {
         const q = normalizeForSearch((favState.q || '').trim());
         if (favState.kind !== 'all') rows = rows.filter(r => r.mk.includes(Number(favState.kind)));
-        if (q) rows = rows.filter(r => (r.item._normLabel || '').includes(q)
-                                    || (r.item._normSub || '').includes(q));
+        if (q) rows = rows.filter(r => itemMatchesQ(r.item, q));
         return rows;
     }
     /* 並べ替えチップの選択で並べる。一覧と書き出しが同じ順序になるよう1か所に置く
@@ -9755,6 +9810,7 @@ map.on('zoomend', () => { isZooming = false; });
                 <div class="nearby-item-text">
                     <div class="nearby-item-name">${attrEscape(itemDisplayName(item))}</div>
                     <div class="nearby-item-sub">${attrEscape(item.sub || '')}</div>
+                    ${item.type === 'castle' ? castleBldgHtml(item.properties) : ''}
                 </div>
                 ${prefBadgesHtml(item)}
                 ${favState.sort === 'at' ? `<div class="fav-added">${favDateText(r.at)}</div>`

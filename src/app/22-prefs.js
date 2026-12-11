@@ -521,6 +521,7 @@
                 <div class="nearby-item-text">
                     <div class="nearby-item-name">${attrEscape(itemDisplayName(item))}</div>
                     <div class="nearby-item-sub">${matchNoteHtml(null, r.part)}${attrEscape(item.sub || '')}</div>
+                    ${item.type === 'castle' ? castleBldgHtml(item.properties) : ''}
                 </div>
                 ${prefBadgesHtml(item)}
                 <div class="nearby-item-dist">${distStr}</div>
@@ -544,8 +545,7 @@
         for (const t of types) {
             for (const item of (prefIndex[name][t] || [])) {
                 if (!prefGenrePass(item)) continue;   // 食べログの部門で絞る（2段目）
-                if (q && !(item._normLabel || '').includes(q)
-                      && !(item._normSub || '').includes(q)) continue;
+                if (q && !itemMatchesQ(item, q)) continue;
                 const c = item.coords;
                 // 絞り込み中は、検索結果と同じく「店名以外のどこで当たったか」を添える
                 rows.push({ item, dist: calcDist(center.lat, center.lng, c[1], c[0]),

@@ -478,11 +478,12 @@
         }).filter(r => {
             if (!q) return true;
             const p = r.f.properties;
-            return normalizeForSearch(`${p.name || ''} ${r.pref} ${p.address || ''}`).includes(q);
+            return normalizeForSearch(`${p.name || ''} ${r.pref} ${p.address || ''} ${castleBldgNorm(p)}`).includes(q);
         });
         // 城主詳細と同じ並び。近い順は距離だけ、都道府県順は県が先で格付けは県の中での並び
         const rank = r => castleGenreRank(r.f.properties);
         if (remainsState.sort === 'dist') rows.sort((a, b) => a.dist - b.dist);
+        else if (remainsState.sort === 'bldg') rows.sort(castleBldgSorter);
         else rows.sort((a, b) => (PREF_ORDER[a.pref] ?? 99) - (PREF_ORDER[b.pref] ?? 99)
                                  || rank(a) - rank(b)
                                  || LIST_COLLATOR.compare(a.f.properties.name, b.f.properties.name));

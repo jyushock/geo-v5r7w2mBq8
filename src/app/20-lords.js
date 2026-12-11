@@ -234,8 +234,8 @@
 
     function setLordCastleSort(sort) {
         lordsState.sort = sort;
-        document.querySelectorAll('#nearby-lord-detail-view .lords-chip').forEach((b, i) => {
-            b.setAttribute('aria-pressed', String((i === 0) === (sort === 'dist')));
+        document.querySelectorAll('#nearby-lord-detail-view .lords-chip[data-ls]').forEach(b => {
+            b.setAttribute('aria-pressed', String(b.dataset.ls === sort));
         });
         renderLordCastles();
     }
