@@ -2468,13 +2468,16 @@ function ensureRafLoop() {
 /* モード2では現在地を中心より下（手前）に置いて、進む先を広く見せる。地図の中心は padding の内側の
    中央になるので、置きたい高さが中央に来る上の余白を作る。余白は地図に残るため、行き先を指定する移動と
    傾きを戻す移動には、指定が無ければ余白0を足して消す（利用者の指の操作から出る移動はそのまま） */
-const HEADING_HERE_AT = 0.72;   // 下部バーより上の範囲で、上端を0、下端を1としたときの現在地の高さ
+const HEADING_HERE_BOTTOM = 72;   // 現在地の高さ（下部バーより上の見えている範囲の下端からの距離 px。PenguinGNSS と同じ）
 const NO_PADDING = { top: 0, bottom: 0, left: 0, right: 0 };
 
 function headingPadding() {
     const height = map.getContainer().clientHeight;
     const bar = document.getElementById('bottom-bar').offsetHeight;
-    return { ...NO_PADDING, top: Math.max(0, Math.round(2 * (height - bar) * HEADING_HERE_AT - height)) };
+    const visible = height - bar;
+    // 下端から72pxの高さ。ただし低い画面では中央より上にしない（PenguinGNSS の hereAt と同じ）
+    const at = Math.max(visible / 2, visible - HEADING_HERE_BOTTOM);
+    return { ...NO_PADDING, top: Math.max(0, Math.round(2 * at - height)) };
 }
 
 for (const name of ['easeTo', 'jumpTo']) {
