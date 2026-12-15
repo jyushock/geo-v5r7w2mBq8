@@ -5950,8 +5950,13 @@ map.on('zoomend', () => { isZooming = false; });
         const c = GoogleBase.config();
         document.getElementById('google-key-input').value = c.key;
         document.getElementById('google-id-input').value = c.mapId;
-        // 保存領域ができる前に入れたキーは、まだサーバーに無い。次の起動で送る
-        if (c.key && !syncOn() && !syncStopped()) GoogleBase.setConfig({ key: c.key, mapId: c.mapId });
+        /* 保存領域ができる前に入れたキーや、同期が入る前の版で入れたキーは、まだサーバーに無い。
+           入力欄は同じ値を入れ直しても change が出ないので、起動時に1回だけ送り直す
+           （送ったキーと ID は syncMeta に覚え、同じ値なら繰り返さない）。 */
+        if (c.key && !syncStopped() && syncMeta().gSent !== c.key + '|' + c.mapId) {
+            syncMetaSet({ gSent: c.key + '|' + c.mapId });
+            GoogleBase.setConfig({ key: c.key, mapId: c.mapId });
+        }
     }
 
     document.getElementById('tile-source-select').value = storeGet('mapTileSource') || 'openfreemap';
