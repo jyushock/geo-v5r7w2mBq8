@@ -112,6 +112,15 @@
         SYNC_PREFS_KEYS.forEach(k => { const v = storeGet(k); if (v != null) o[k] = v; });
         return JSON.stringify(o);
     }
+    function syncFillPrefsFromServer(text) {
+        try {
+            const o = JSON.parse(text);
+            if (!o || typeof o !== 'object') return;
+            SYNC_PREFS_KEYS.forEach(k => {
+                if (typeof o[k] === 'string' && o[k] && !(storeGet(k) || '').trim()) localStorage.setItem(k, o[k]);
+            });
+        } catch (e) { console.warn('[sync]', e); }
+    }
     // サーバー→ローカル。ここでは localStorage に直接書く（書いた分を送り返さないため）
     function syncApplyValue(sk, value) {
         if (typeof value !== 'string') return false;
@@ -219,6 +228,10 @@
                 if (!r) continue;
                 if (r.conflict) {
                     if (sk === 'favorites' && typeof r.value === 'string') favMergeFromServer(r.value);
+                    /* prefs は1つの塊で送る。食い違ったとき手元の塊をそのまま送り直すと、他の端末が入れた
+                       項目（Google マップのキーなど）を、手元に無いという理由で消してしまう。
+                       手元に無い項目だけサーバーの値で補ってから送り直す。 */
+                    if (sk === 'prefs' && typeof r.value === 'string') syncFillPrefsFromServer(r.value);
                     syncSetRev(sk, r.rev);
                     syncDirty.add(sk);                   // 取り込んだ内容で送り直す
                 } else if (r.rev) {
@@ -304,7 +317,7 @@
         if (reload && allowReload && !sessionStorage.getItem('syncReloaded')) {
             sessionStorage.setItem('syncReloaded', '1');
             syncShowReloadBar();
-        } else if (reloadShared && !allowReload && !quiet) {
+        } else if (reloadShared && !quiet) {
             syncShowReloadBar();   // quiet: 参加（join）は直後に自分で読み直すので出さない
         }
         return reload;
