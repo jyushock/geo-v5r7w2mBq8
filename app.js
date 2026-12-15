@@ -112,6 +112,12 @@
         SYNC_PREFS_KEYS.forEach(k => { const v = storeGet(k); if (v != null) o[k] = v; });
         return JSON.stringify(o);
     }
+    function syncPrefsAhead(text) {
+        try {
+            const o = JSON.parse(text) || {};
+            return SYNC_PREFS_KEYS.some(k => (storeGet(k) || '').trim() && !(typeof o[k] === 'string' && o[k]));
+        } catch { return false; }
+    }
     function syncFillPrefsFromServer(text) {
         try {
             const o = JSON.parse(text);
@@ -300,6 +306,9 @@
             }
             else if (syncApplyValue(sk, r.value)) {
                 syncSetRev(sk, rev);
+                /* prefs はこちらにだけある項目（Google マップのキーなど）が残っていたら送り返す。
+                   古い版の端末が手元の塊で上書きして、他の端末のキーがサーバーから消えることがあった。 */
+                if (sk === 'prefs' && syncPrefsAhead(r.value)) { syncDirty.add('prefs'); syncSchedule(2000); }
                 // 地図位置は起動後に動かすと操作の邪魔になるので、効くのは次回起動から
                 if (sk === 'settingsState' || sk === 'prefs') reloadShared = true;
                 /* 地図タイルは端末ごとなので、ここへ届くのは同じ端末の別の画面
@@ -5953,8 +5962,8 @@ map.on('zoomend', () => { isZooming = false; });
         /* 保存領域ができる前に入れたキーや、同期が入る前の版で入れたキーは、まだサーバーに無い。
            入力欄は同じ値を入れ直しても change が出ないので、起動時に1回だけ送り直す
            （送ったキーと ID は syncMeta に覚え、同じ値なら繰り返さない）。 */
-        if (c.key && !syncStopped() && syncMeta().gSent !== c.key + '|' + c.mapId) {
-            syncMetaSet({ gSent: c.key + '|' + c.mapId });
+        if (c.key && !syncStopped() && syncMeta().gSent !== 'v2|' + c.key + '|' + c.mapId) {
+            syncMetaSet({ gSent: 'v2|' + c.key + '|' + c.mapId });
             GoogleBase.setConfig({ key: c.key, mapId: c.mapId });
         }
     }

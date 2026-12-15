@@ -376,8 +376,8 @@
         /* 保存領域ができる前に入れたキーや、同期が入る前の版で入れたキーは、まだサーバーに無い。
            入力欄は同じ値を入れ直しても change が出ないので、起動時に1回だけ送り直す
            （送ったキーと ID は syncMeta に覚え、同じ値なら繰り返さない）。 */
-        if (c.key && !syncStopped() && syncMeta().gSent !== c.key + '|' + c.mapId) {
-            syncMetaSet({ gSent: c.key + '|' + c.mapId });
+        if (c.key && !syncStopped() && syncMeta().gSent !== 'v2|' + c.key + '|' + c.mapId) {
+            syncMetaSet({ gSent: 'v2|' + c.key + '|' + c.mapId });
             GoogleBase.setConfig({ key: c.key, mapId: c.mapId });
         }
     }
