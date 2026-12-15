@@ -26,7 +26,8 @@
        STORE_KEYS はバックアップの書き出し・読み込みが回す一覧でもある。
        保存キーを増やしたらここに足すこと。 */
     const STORE_KEYS = ['favorites', 'settingsState', 'mapState', 'mapTileSource', 'showOrigin',
-                        'hotelRadius', 'hotelSort', 'travelMode', 'nearbyTypeFilterOff'];
+                        'hotelRadius', 'hotelSort', 'travelMode', 'nearbyTypeFilterOff',
+                        'googleMapKey', 'googleMapId'];
     function storeGet(key) {
         try { return localStorage.getItem(key); } catch { return null; }
     }

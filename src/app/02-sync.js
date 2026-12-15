@@ -10,7 +10,9 @@
        競合したときにどちらを採るか:
          favorites … 項目ごとの at で新しいほうを採って混ぜる（墓標があるので削除も伝わる）
          それ以外  … この端末の値を採る。ユーザーがいま操作した端末だから */
-    const SYNC_PREFS_KEYS = ['hotelRadius', 'hotelSort', 'travelMode', 'nearbyTypeFilterOff'];
+    /* googleMapKey / googleMapId … Google マップの API キーとマップ ID。端末ごとに入れ直さずに済むよう共有する
+       （どれかの端末で1回入れれば、他の端末へ届く）。リファラと API の制限をかけたキーが前提 */
+    const SYNC_PREFS_KEYS = ['hotelRadius', 'hotelSort', 'travelMode', 'nearbyTypeFilterOff', 'googleMapKey', 'googleMapId'];
     /* 端末ごとに持つキー。scope:'device' で送るので、他の端末には出ない。
          mapState      … PWA再起動時の復元用。共有すると、PCで見ていた位置に
                          スマホの起動位置が引っ張られる

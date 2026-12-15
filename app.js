@@ -28,7 +28,8 @@
        STORE_KEYS はバックアップの書き出し・読み込みが回す一覧でもある。
        保存キーを増やしたらここに足すこと。 */
     const STORE_KEYS = ['favorites', 'settingsState', 'mapState', 'mapTileSource', 'showOrigin',
-                        'hotelRadius', 'hotelSort', 'travelMode', 'nearbyTypeFilterOff'];
+                        'hotelRadius', 'hotelSort', 'travelMode', 'nearbyTypeFilterOff',
+                        'googleMapKey', 'googleMapId'];
     function storeGet(key) {
         try { return localStorage.getItem(key); } catch { return null; }
     }
@@ -64,7 +65,9 @@
        競合したときにどちらを採るか:
          favorites … 項目ごとの at で新しいほうを採って混ぜる（墓標があるので削除も伝わる）
          それ以外  … この端末の値を採る。ユーザーがいま操作した端末だから */
-    const SYNC_PREFS_KEYS = ['hotelRadius', 'hotelSort', 'travelMode', 'nearbyTypeFilterOff'];
+    /* googleMapKey / googleMapId … Google マップの API キーとマップ ID。端末ごとに入れ直さずに済むよう共有する
+       （どれかの端末で1回入れれば、他の端末へ届く）。リファラと API の制限をかけたキーが前提 */
+    const SYNC_PREFS_KEYS = ['hotelRadius', 'hotelSort', 'travelMode', 'nearbyTypeFilterOff', 'googleMapKey', 'googleMapId'];
     /* 端末ごとに持つキー。scope:'device' で送るので、他の端末には出ない。
          mapState      … PWA再起動時の復元用。共有すると、PCで見ていた位置に
                          スマホの起動位置が引っ張られる
@@ -1220,9 +1223,9 @@
        数え方（公式 FAQ）: 地図を 1 個表示するごとに地図の読み込み 1 回。表示した後に動かしても増えない。
        月 10,000 回までが無料枠。止めるのは Google 側の割り当て（Map loads per day）で、アプリでは数えない。
 
-       キーとマップ ID は端末の localStorage にだけ置く（googleMapKey / googleMapId）。
-       storeSet を通さない（STORE_KEYS に入れない）のは、サーバー同期とバックアップに載せないため。
-       ソースにも書かない。キー側で HTTP リファラと API（Maps JavaScript API）の制限をかけること。
+       キーとマップ ID は googleMapKey / googleMapId に保存する。storeSet を通すので、サーバー同期（prefs）と
+       バックアップに載り、どれかの端末で1回入れれば他の端末にも届く。ソースには書かない。
+       キー側で HTTP リファラと API（Maps JavaScript API）の制限をかけること（前提）。
 
        傾き・回転（ベクター地図のとき）: 画面の見え方を Google と MapLibre で揃える。
          - Google のベクター地図の画角は縦 25°（deck.gl の modules/google-maps の値。公式ページに記載は無い）。
@@ -1239,8 +1242,8 @@
         const MAX_PITCH = 60;     // MapLibre で 60° を超える傾きは実験的（公式）。ここでは 60° までしか使わない
         const tiltLimit = zoom => zoom <= 10 ? 30 : zoom <= 14 ? 30 + 3.75 * (zoom - 10) : Math.min(67.5, 45 + 15 * (zoom - 14));
 
-        const get = k => { try { return (localStorage.getItem(k) || '').trim(); } catch { return ''; } };
-        const set = (k, v) => { try { localStorage.setItem(k, String(v || '').trim()); } catch (e) { console.warn('[google]', e); } };
+        const get = k => (storeGet(k) || '').trim();
+        const set = (k, v) => storeSet(k, String(v || '').trim());
         const config = () => ({ key: get(KEY_STORE), mapId: get(ID_STORE) });
         const setConfig = next => {
             if ('key' in next) set(KEY_STORE, next.key);
@@ -5919,7 +5922,7 @@ map.on('zoomend', () => { isZooming = false; });
         location.reload();
     }
 
-    // Google マップの API キーとマップ ID（端末ごと。同期・バックアップには載せない）。入力が終わったとき保存する
+    // Google マップの API キーとマップ ID（共有。どれかの端末で1回入れれば他の端末へ届く）。入力が終わったとき保存する
     function onGoogleConfigChange(input) {
         GoogleBase.setConfig(input.id === 'google-key-input' ? { key: input.value } : { mapId: input.value });
         // 読み込み済みの Google の部品は、キーを替えても入れ替わらない

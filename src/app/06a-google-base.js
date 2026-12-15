@@ -6,9 +6,9 @@
        数え方（公式 FAQ）: 地図を 1 個表示するごとに地図の読み込み 1 回。表示した後に動かしても増えない。
        月 10,000 回までが無料枠。止めるのは Google 側の割り当て（Map loads per day）で、アプリでは数えない。
 
-       キーとマップ ID は端末の localStorage にだけ置く（googleMapKey / googleMapId）。
-       storeSet を通さない（STORE_KEYS に入れない）のは、サーバー同期とバックアップに載せないため。
-       ソースにも書かない。キー側で HTTP リファラと API（Maps JavaScript API）の制限をかけること。
+       キーとマップ ID は googleMapKey / googleMapId に保存する。storeSet を通すので、サーバー同期（prefs）と
+       バックアップに載り、どれかの端末で1回入れれば他の端末にも届く。ソースには書かない。
+       キー側で HTTP リファラと API（Maps JavaScript API）の制限をかけること（前提）。
 
        傾き・回転（ベクター地図のとき）: 画面の見え方を Google と MapLibre で揃える。
          - Google のベクター地図の画角は縦 25°（deck.gl の modules/google-maps の値。公式ページに記載は無い）。
@@ -25,8 +25,8 @@
         const MAX_PITCH = 60;     // MapLibre で 60° を超える傾きは実験的（公式）。ここでは 60° までしか使わない
         const tiltLimit = zoom => zoom <= 10 ? 30 : zoom <= 14 ? 30 + 3.75 * (zoom - 10) : Math.min(67.5, 45 + 15 * (zoom - 14));
 
-        const get = k => { try { return (localStorage.getItem(k) || '').trim(); } catch { return ''; } };
-        const set = (k, v) => { try { localStorage.setItem(k, String(v || '').trim()); } catch (e) { console.warn('[google]', e); } };
+        const get = k => (storeGet(k) || '').trim();
+        const set = (k, v) => storeSet(k, String(v || '').trim());
         const config = () => ({ key: get(KEY_STORE), mapId: get(ID_STORE) });
         const setConfig = next => {
             if ('key' in next) set(KEY_STORE, next.key);

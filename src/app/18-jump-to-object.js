@@ -363,7 +363,7 @@
         location.reload();
     }
 
-    // Google マップの API キーとマップ ID（端末ごと。同期・バックアップには載せない）。入力が終わったとき保存する
+    // Google マップの API キーとマップ ID（共有。どれかの端末で1回入れれば他の端末へ届く）。入力が終わったとき保存する
     function onGoogleConfigChange(input) {
         GoogleBase.setConfig(input.id === 'google-key-input' ? { key: input.value } : { mapId: input.value });
         // 読み込み済みの Google の部品は、キーを替えても入れ替わらない

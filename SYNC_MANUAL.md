@@ -82,6 +82,7 @@ ID・パスワード・メールアドレスは要りません。無記名の128
 | `hotelRadius` / `hotelSort` | 宿検索の条件 | 変更時 | 5717, 5721 | **共有** |
 | `travelMode` | 移動手段 | 変更時 | 5725 | **共有** |
 | `nearbyTypeFilterOff` | 周辺検索のタイプOFF | 変更時 | 5658 | **共有** |
+| `googleMapKey` / `googleMapId` | Google マップの API キーとマップ ID（2026-12-15 追加。`prefs` に入る） | 入力が終わったとき | — | **共有** |
 | `mapState` | lng / lat / zoom / bearing / pitch | `moveend`・`zoomend` の毎回 | 4589 | **端末ごと** |
 
 端末ごとに分けるのは `mapState`・`mapTileSource`・`showOrigin` の3本です。どちらも
