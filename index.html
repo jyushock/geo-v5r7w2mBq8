@@ -95,6 +95,8 @@
            touch-action:none と、スクロール領域の watchScrollerTouchAction と併せて塞ぐ。 */
         html, body { overscroll-behavior: none; }
         #map { position: absolute; top: 0; bottom: 0; width: 100%; }
+        /* Google マップの下地。MapLibre の地図（透明）の真下に敷く（06a-google-base.js） */
+        .geo-gbase { position: absolute; inset: 0; z-index: 0; }
         .current-location-dot {
             width: 16px; height: 16px;
             background: var(--ui-blue);
@@ -1999,6 +2001,7 @@
                 <select id="tile-source-select" data-on-change="onTileSourceChange" data-pass="value" style="font-size:13px;padding:4px 6px;border:1px solid #ddd;border-radius:6px;background:white;">
                     <option value="openfreemap">OpenFreeMap</option>
                     <option value="osm">OpenStreetMap</option>
+                    <option value="google">Google マップ</option>
                 </select>
             </div>
             <div style="display:flex;flex-direction:column;gap:4px;flex:1;">
@@ -2037,6 +2040,17 @@
                     <option value="transit">公共交通機関</option>
                     <option value="bicycle">自転車（Yahooは徒歩）</option>
                 </select>
+            </div>
+        </div>
+        <!-- Google マップの下地を使うときのキー（端末ごと。同期・バックアップには載せない） -->
+        <div style="display:flex;gap:12px;padding:0 16px 10px;align-items:flex-end;">
+            <div style="display:flex;flex-direction:column;gap:4px;flex:1;min-width:0;">
+                <span style="font-size:11px;color:#888;">Google マップの API キー（端末ごと）</span>
+                <input id="google-key-input" type="password" autocomplete="off" autocapitalize="off" spellcheck="false" data-on-change="onGoogleConfigChange" data-pass="el" style="font-size:13px;padding:4px 6px;border:1px solid #ddd;border-radius:6px;background:white;">
+            </div>
+            <div style="display:flex;flex-direction:column;gap:4px;flex:1;min-width:0;">
+                <span style="font-size:11px;color:#888;">マップ ID（省略可）</span>
+                <input id="google-id-input" type="text" autocomplete="off" autocapitalize="off" spellcheck="false" data-on-change="onGoogleConfigChange" data-pass="el" style="font-size:13px;padding:4px 6px;border:1px solid #ddd;border-radius:6px;background:white;">
             </div>
         </div>
         <div style="border-top:1px solid #f0f0f0;"></div>

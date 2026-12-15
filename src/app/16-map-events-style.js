@@ -132,7 +132,7 @@ map.on('zoomend', () => { isZooming = false; });
 
     map.once('style.load', () => {
         const allLayers = map.getStyle().layers;
-        if (!allLayers) return;
+        if (!allLayers || isGoogleBase) return;   // Google 下地は空のスタイル。調整する層が無い
         if (isOsmVector) tuneShortbreadStyle(allLayers);
         else             tuneLibertyStyle(allLayers);
     });

@@ -16,7 +16,13 @@
        タイル本体（*.mvt）だけは ACAO が * なので配信元から直接読む。 */
     const mapTileSource = storeGet('mapTileSource') || 'openfreemap';
     const isOsmVector   = mapTileSource === 'osm';
-    const mapStyle = isOsmVector
+    /* Google マップは MapLibre の地図の真下に Google の地図を敷く方式（06a-google-base.js）。
+       MapLibre 側は何も描かない空のスタイルにする。グリフ（ピンの名前の字）だけは要るので持たせる。
+       キーの無い端末へ同期で 'google' が届いても、保存は書き換えず、この起動だけ OpenFreeMap にする。 */
+    const isGoogleBase  = mapTileSource === 'google' && !!(localStorage.getItem('googleMapKey') || '').trim();
+    const mapStyle = isGoogleBase
+        ? { version: 8, glyphs: 'https://tiles.openfreemap.org/fonts/{fontstack}/{range}.pbf', sources: {}, layers: [] }
+        : isOsmVector
         ? './osm-shortbread/style.json'
         : 'https://tiles.openfreemap.org/styles/liberty';
     const map = new maplibregl.Map({

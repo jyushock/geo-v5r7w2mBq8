@@ -354,8 +354,25 @@
     }
 
     function onTileSourceChange(value) {
+        if (value === 'google' && !GoogleBase.ready()) {
+            showToast('先に Google マップの API キーを入れてください');
+            document.getElementById('tile-source-select').value = storeGet('mapTileSource') || 'openfreemap';
+            return;
+        }
         storeSet('mapTileSource', value);
         location.reload();
+    }
+
+    // Google マップの API キーとマップ ID（端末ごと。同期・バックアップには載せない）。入力が終わったとき保存する
+    function onGoogleConfigChange(input) {
+        GoogleBase.setConfig(input.id === 'google-key-input' ? { key: input.value } : { mapId: input.value });
+        // 読み込み済みの Google の部品は、キーを替えても入れ替わらない
+        if (window.google && google.maps) showToast('反映するには、アプリを開き直してください');
+    }
+    {
+        const c = GoogleBase.config();
+        document.getElementById('google-key-input').value = c.key;
+        document.getElementById('google-id-input').value = c.mapId;
     }
 
     document.getElementById('tile-source-select').value = storeGet('mapTileSource') || 'openfreemap';
