@@ -373,6 +373,8 @@
         const c = GoogleBase.config();
         document.getElementById('google-key-input').value = c.key;
         document.getElementById('google-id-input').value = c.mapId;
+        // 保存領域ができる前に入れたキーは、まだサーバーに無い。次の起動で送る
+        if (c.key && !syncOn() && !syncStopped()) GoogleBase.setConfig({ key: c.key, mapId: c.mapId });
     }
 
     document.getElementById('tile-source-select').value = storeGet('mapTileSource') || 'openfreemap';

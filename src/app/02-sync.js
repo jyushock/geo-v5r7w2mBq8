@@ -90,7 +90,9 @@
             if (syncStopped()) return;
             /* まだ保存領域が無いときは、お気に入りか表示設定を触った場合だけ作る。
                地図を動かしただけの訪問者にまで行を作らないため（SYNC_MANUAL.md §6）。 */
-            if (sk !== 'favorites' && sk !== 'settingsState') return;
+            if (sk !== 'favorites' && sk !== 'settingsState' && key !== 'googleMapKey') return;
+            /* googleMapKey は利用者が入力欄へ入れた操作そのもの。ここで作らないと、お気に入りも
+               表示設定も触っていない端末では保存領域が無いままになり、他の端末へ届かない。 */
         }
         syncDirty.add(sk);
         // 地図位置は動かすたびに保存されるので、送るのは30秒に1回と画面を離れるとき
