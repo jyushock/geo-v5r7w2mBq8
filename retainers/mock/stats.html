@@ -1,0 +1,106 @@
+<!DOCTYPE html>
+<html lang="ja"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>能力値表示モック（ダミー値）</title>
+<style>
+:root{--paper:#f7f3ea;--card:#fffdf7;--ink:#1f1b16;--ink2:#544a3e;--ink3:#847a6c;--line:#dbd1bd;--line2:#c5b89e;--accent:#7a2e2e;--hi:#fbf0d4}
+*{box-sizing:border-box}body{margin:0;background:var(--paper);color:var(--ink);font:15px/1.5 "Yu Gothic UI","Yu Gothic",sans-serif}
+.warn{background:#fde8d8;border-bottom:1px solid #e0a98a;padding:6px 16px;font-size:13px}
+h1{font-size:18px;margin:0;padding:10px 16px;border-bottom:1px solid var(--line2);background:#f3eee1}
+.list{max-width:760px;margin:14px auto;padding:0 12px;display:grid;gap:8px}
+.row{display:flex;align-items:center;gap:10px;background:var(--card);border:1px solid var(--line);border-radius:6px;padding:8px 12px}
+.row .nm{font-weight:700}.row .sub{font-size:12.5px;color:var(--ink3)}.row .sp{flex:1}
+.row .mini{display:flex;gap:3px;align-items:flex-end;height:22px}
+.row .mini i{width:6px;background:var(--line2);display:block}
+button.st{font:inherit;font-size:13px;padding:3px 10px;border:1px solid var(--line2);border-radius:5px;background:#fff;color:var(--ink2);cursor:pointer}
+button.st:hover{background:var(--hi)}
+#ov{position:fixed;inset:0;background:rgba(0,0,0,.35);display:none;align-items:center;justify-content:center;z-index:9}
+#ov.on{display:flex}
+.dlg{background:var(--card);width:min(640px,96vw);max-height:92vh;overflow:auto;border-radius:8px;border:1px solid var(--line2);box-shadow:0 8px 30px rgba(0,0,0,.3)}
+.dh{display:flex;align-items:center;padding:10px 14px;border-bottom:1px solid var(--line);position:sticky;top:0;background:var(--card)}
+.dh b{font-size:17px}.dh .sp{flex:1}.dh button{border:none;background:none;font-size:20px;cursor:pointer;color:var(--ink2)}
+.tabs{display:flex;flex-wrap:wrap;gap:4px;padding:10px 14px 0}
+.tabs button{font:inherit;font-size:12.5px;padding:3px 9px;border:1px solid var(--line2);border-radius:14px;background:#fff;color:var(--ink2);cursor:pointer}
+.tabs button.on{background:#241f1a;color:#f7f3ea;font-weight:700}
+.tabs button.none{opacity:.4}
+.tabs .grp{width:100%;font-size:11.5px;color:var(--ink3);margin-top:4px}
+.body{display:grid;grid-template-columns:200px 1fr;gap:14px;padding:14px;align-items:center}
+@media(max-width:520px){.body{grid-template-columns:1fr}}
+.bars{display:grid;gap:6px}
+.bar{display:grid;grid-template-columns:48px 1fr 30px;gap:6px;align-items:center;font-size:13.5px}
+.bar .t{height:10px;background:#eee6d3;border-radius:5px;overflow:hidden}.bar .t i{display:block;height:100%;background:var(--accent)}
+.bar b{text-align:right}
+.meta{padding:0 14px 6px;font-size:13px;color:var(--ink2);display:flex;flex-wrap:wrap;gap:6px 14px}
+.meta span b{color:var(--ink)}
+.trend{padding:6px 14px 14px;border-top:1px solid var(--line);margin-top:6px}
+.trend h4{margin:8px 0 2px;font-size:13px;color:var(--ink2)}
+.note{padding:0 14px 12px;font-size:12px;color:var(--ink3)}
+</style></head><body>
+<div class="warn">モックです。<b>数値・項目名・適性・戦法はすべてダミー</b>で、実際のゲームの値ではありません。人物名は既存の画面に出ているものを借りました。</div>
+<h1>家臣団（武田家）— 能力値表示の案</h1>
+<div class="list" id="list"></div>
+<div id="ov"><div class="dlg" id="dlg"></div></div>
+<script>
+// 作品ごとに能力の項目が違うので、項目名は作品が持つ（ここの項目名も仮）
+const GAMES=[
+ {g:'新しめ',k:'shinsei',n:'新生',items:['統率','武勇','知略','政治']},
+ {g:'新しめ',k:'taishi',n:'大志',items:['統率','武勇','知略','政治']},
+ {g:'新しめ',k:'souzou',n:'創造',items:['統率','武勇','知略','政治']},
+ {g:'中間',k:'tendou',n:'天道',items:['統率','武勇','知略','政治']},
+ {g:'中間',k:'kakushin',n:'革新',items:['統率','武勇','知略','政治']},
+ {g:'中間',k:'tensou',n:'天下創世',items:['統率','武勇','知略','政治']},
+ {g:'古め',k:'reppu',n:'烈風伝',items:['戦闘','政治','智謀','魅力']},
+ {g:'古め',k:'shousei',n:'将星録',items:['戦闘','政治','智謀','魅力']},
+ {g:'古め',k:'tenshouki',n:'天翔記',items:['戦才','智才','政才','魅力']},
+];
+const P=[
+ {n:'山県昌景',s:'譜代家老衆',v:{shinsei:[88,91,72,60],taishi:[89,92,73,61],souzou:[90,91,72,60],tendou:[91,93,70,58],kakushin:[90,92,71,58],tensou:[89,91,70,57],reppu:[93,88,76,60],shousei:[92,86,74,58],tenshouki:[94,70,60,66]},
+  aptitude:'騎馬 S／足軽 A／鉄砲 B',ability:'突撃・赤備え（ダミー）'},
+ {n:'馬場信房',s:'譜代家老衆',v:{shinsei:[85,80,86,78],taishi:[86,81,87,78],souzou:[86,80,86,79],tendou:[87,82,85,75],kakushin:[86,81,86,75],tensou:[86,80,85,75],reppu:[90,80,88,74],shousei:[89,78,87,72],tenshouki:[90,76,81,70]}},
+ {n:'真田昌幸',s:'先方衆・国衆',v:{shinsei:[78,70,95,82],taishi:[79,70,96,83],souzou:[80,71,96,83],tendou:[78,69,97,80],kakushin:[79,70,96,80],reppu:[80,66,98,78],shousei:[78,64,97,76]}},
+ {n:'穴山信君',s:'御一門衆',v:{shinsei:[60,55,74,72],taishi:[61,55,75,73],souzou:[61,56,75,72],tendou:[62,54,74,70],reppu:[64,52,76,68],tenshouki:[66,50,70,64]}},
+];
+const $=s=>document.querySelector(s);
+const sv=a=>a?a.slice(0,4):null;
+$('#list').innerHTML=P.map((p,i)=>{
+  const last=Object.values(p.v).pop();
+  return `<div class="row"><div><div class="nm">${p.n}</div><div class="sub">${p.s}</div></div><div class="sp"></div>
+  <div class="mini" title="直近の作品の4能力（棒の高さ）">${last.map(x=>`<i style="height:${x*.22}px"></i>`).join('')}</div>
+  <button class="st" onclick="openStats(${i})">能力値</button></div>`}).join('');
+let cur=0,game='';
+function openStats(i,k){
+  cur=i;const p=P[i];
+  game=k||(GAMES.filter(g=>p.v[g.k]).pop()||{}).k; // 既定は、その人が載っている最新の作品
+  render();$('#ov').classList.add('on');
+}
+function render(){
+  const p=P[cur],G=GAMES.find(g=>g.k===game),v=p.v[game];
+  let tabs='',last='';
+  GAMES.forEach(g=>{if(g.g!==last){tabs+=`<div class="grp">${g.g}</div>`;last=g.g}
+    tabs+=`<button class="${g.k===game?'on':''} ${p.v[g.k]?'':'none'}" ${p.v[g.k]?`onclick="game='${g.k}';render()"`:'disabled title="この作品には登場しません"'}>${g.n}</button>`});
+  const bars=G.items.map((t,i)=>`<div class="bar"><span>${t}</span><span class="t"><i style="width:${v[i]}%"></i></span><b>${v[i]}</b></div>`).join('');
+  // 推移: 同じ「項目の位置」で作品順に並べる（項目名が違う作品でも比べられるのは先頭4つが対応する場合のみ、という注意書きを付ける）
+  const seq=GAMES.filter(g=>p.v[g.k]);
+  const W=520,H=70,pts=j=>seq.map((g,x)=>`${10+x*(W-20)/Math.max(1,seq.length-1)},${H-6-(p.v[g.k][j]/100)*(H-12)}`).join(' ');
+  const cols=['#7a2e2e','#2f4f7f','#4a7a3a','#a07a1f'];
+  const trend=[0,1,2,3].map(j=>`<polyline fill="none" stroke="${cols[j]}" stroke-width="1.8" points="${pts(j)}"/>`).join('');
+  $('#dlg').innerHTML=`<div class="dh"><b>${p.n}</b><span class="sub" style="margin-left:10px;color:var(--ink3);font-size:13px">${p.s}</span><span class="sp"></span><button onclick="document.querySelector('#ov').classList.remove('on')">×</button></div>
+  <div class="tabs">${tabs}</div>
+  <div class="body"><svg viewBox="-60 -60 120 120" width="190" height="190">${radar(G.items,v)}</svg><div class="bars">${bars}</div></div>
+  <div class="meta">${p.aptitude?`<span>適性 <b>${p.aptitude}</b></span>`:''}${p.ability?`<span>特技・戦法 <b>${p.ability}</b></span>`:''}<span>出典 <b>戦国武鑑（ダミー表示）</b></span></div>
+  <div class="trend"><h4>作品ごとの推移（${seq[0].n} → ${seq[seq.length-1].n}）</h4>
+  <svg viewBox="0 0 ${W} ${H}" width="100%">${trend}</svg>
+  <div class="sub" style="font-size:12px;color:var(--ink3)">線の色＝項目の並び順（1番目 赤／2番目 青／3番目 緑／4番目 黄）。作品で項目の意味が違うため、同じ並びのものを重ねています。</div></div>
+  <div class="note">案：武将カードの「能力値」ボタンで開く。作品タブは登場する作品だけ押せる。既定は最新の作品。</div>`;
+}
+function radar(items,v){
+  const n=items.length,R=44,pt=(i,r)=>{const a=-Math.PI/2+i*2*Math.PI/n;return [r*Math.cos(a),r*Math.sin(a)]};
+  const ring=f=>items.map((_,i)=>pt(i,R*f).join(',')).join(' ');
+  const poly=v.map((x,i)=>pt(i,R*x/100).join(',')).join(' ');
+  const lab=items.map((t,i)=>{const [x,y]=pt(i,R+11);return `<text x="${x}" y="${y+3}" font-size="9" text-anchor="middle" fill="#544a3e">${t}</text>`}).join('');
+  return [.5,1].map(f=>`<polygon points="${ring(f)}" fill="none" stroke="#dbd1bd"/>`).join('')
+   +items.map((_,i)=>`<line x1="0" y1="0" x2="${pt(i,R)[0]}" y2="${pt(i,R)[1]}" stroke="#e6dcc6"/>`).join('')
+   +`<polygon points="${poly}" fill="rgba(122,46,46,.25)" stroke="#7a2e2e" stroke-width="1.5"/>`+lab;
+}
+document.addEventListener('keydown',e=>{if(e.key==='Escape')$('#ov').classList.remove('on')});
+document.querySelector('#ov').addEventListener('click',e=>{if(e.target.id==='ov')e.target.classList.remove('on')});
+</script></body></html>
