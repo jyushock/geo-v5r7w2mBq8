@@ -220,8 +220,9 @@ body.deco .kana button{border:0;border-image:none;border-radius:4px;background:v
 body.deco .looks button{border-image-source:var(--sample);color:var(--sample-ink);min-height:48px}
 body.deco .looks button.on{outline:3px solid var(--goldt);outline-offset:1px}
 /* ゆかりの地の立て札。色は系統ごと */
-.pk{width:46px;min-height:52px;flex:none;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:1px;padding:2px 1px;text-align:center;font-weight:700;font-size:10.5px;line-height:1.15;color:var(--c);background:color-mix(in srgb,var(--c) 11%,#fffdf6);border:1px solid var(--c);border-top-width:5px;border-radius:2px 2px 8px 8px;box-shadow:0 1px 3px rgba(60,40,0,.25)}
-.pk svg{width:21px;height:21px;fill:currentColor;flex:none}
+.plrow{display:flex;gap:8px;align-items:center;padding:6px 10px;margin-bottom:6px}
+.pk{width:40px;min-height:40px;flex:none;display:flex;flex-direction:column;align-items:center;justify-content:center;padding:1px;text-align:center;font-weight:700;font-size:9.5px;line-height:1.1;color:var(--c);background:color-mix(in srgb,var(--c) 11%,#fffdf6);border:1px solid var(--c);border-top-width:3px;border-radius:2px 2px 7px 7px;box-shadow:0 1px 2px rgba(60,40,0,.25)}
+.pk svg{width:17px;height:17px;fill:currentColor;flex:none}
 </style>
 </head>
 <body>
@@ -583,7 +584,7 @@ function vDetail(p){
   <h2>基本データ</h2><div class="box"><table class="kv">${base.map(r=>`<tr><th>${esc(r[0])}</th><td>${esc(r[1])}</td></tr>`).join('')}</table></div></section>
   ${events.length?`<section id="life"><h2>年表と合戦</h2><div class="box tlbox"><div class="tl">${events.map(e=>`<div><b>${esc(e.y)}${age(e.y)}</b>${e.h}</div>`).join('')}</div></div></section>`:''}
   ${rel||ft?`<section id="rel">${rel}${ft}</section>`:''}
-  ${g.pl?.length?`<section id="more"><h2>ゆかりの地</h2>${places(g.pl).map(l=>`<div class="box" style="display:flex;gap:8px;align-items:center"><details style="flex:1;min-width:0"><summary style="justify-content:flex-start">${placeBadge(l[0])}<span>${esc(l[1])}<span class="muted">　${esc(pref(l[2]))}</span></span></summary><div>${esc(l[3])}</div><div class="muted">${esc(l[2])}</div></details>${ext('https://www.google.com/maps/search/?api=1&query='+encodeURIComponent(l[1]+' '+l[2]),ICON_MAP,'Googleマップで開く')}</div>`).join('')}</section>`:''}
+  ${g.pl?.length?`<section id="more"><h2>ゆかりの地</h2>${places(g.pl).map(l=>`<div class="box plrow"><details style="flex:1;min-width:0"><summary style="justify-content:flex-start">${placeBadge(l[0])}<span>${esc(l[1])}<span class="muted">　${esc(pref(l[2]))}</span></span></summary><div>${esc(l[3])}</div><div class="muted">${esc(l[2])}</div></details>${ext('https://www.google.com/maps/search/?api=1&query='+encodeURIComponent(l[1]+' '+l[2]),ICON_MAP,'Googleマップで開く')}</div>`).join('')}</section>`:''}
   ${g.read?.length?`<section id="read"><h2>読み物</h2>${g.read.map(([t,items])=>`<details class="box read"><summary><b>${esc(t)}</b></summary>${items.map(([k,a,b])=>k==='h'?`<h3>${a}</h3>`:k==='q'?`<blockquote><p>${a}</p><cite>${b}</cite></blockquote>`:`<p>${a}</p>`).join('')}</details>`).join('')}</section>`:''}`;
   return `<div class="top"><div class="head${game?'':' jump'}" style="margin:0"><h1 class="one" style="font-size:17px;letter-spacing:0">${esc(p.n)}</h1>${game?'':`<div class="chaps">${chaps.map(([k,n])=>`<button data-chap="${k}">${n}</button>`).join('')}</div>`}${p.u?wiki(p.u):''}</div></div>
   <div class="wrap"><div class="detail"><div class="left"><div class="hero ${p.face?'':'nofc'}"${p.face?' data-zoom="1"':''}>${p.face?`<div class="pt"><img src="${p.face}" alt=""></div>`:p.kamon?crest(p.kamon,'huge'):mon(p.kamon,p.house||p.n,'mon huge')}<div class="vname"><div><small>${esc(p.kana)}</small>${esc(p.n)}</div>${p.face&&p.kamon?crest(p.kamon):''}</div></div></div>
