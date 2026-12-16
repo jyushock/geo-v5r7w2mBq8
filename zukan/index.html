@@ -206,6 +206,9 @@ body.deco .kana button{border:0;border-image:none;border-radius:4px;background:v
 .looks{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
 body.deco .looks button{border-image-source:var(--sample);color:var(--sample-ink);min-height:48px}
 body.deco .looks button.on{outline:3px solid var(--goldt);outline-offset:1px}
+/* ゆかりの地の立て札。色は系統ごと */
+.pk{width:46px;min-height:52px;flex:none;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:1px;padding:2px 1px;text-align:center;font-weight:700;font-size:10.5px;line-height:1.15;color:var(--c);background:color-mix(in srgb,var(--c) 11%,#fffdf6);border:1px solid var(--c);border-top-width:5px;border-radius:2px 2px 8px 8px;box-shadow:0 1px 3px rgba(60,40,0,.25)}
+.pk svg{width:21px;height:21px;fill:currentColor;flex:none}
 </style>
 </head>
 <body>
@@ -338,6 +341,18 @@ const placeKind=t=>{const h=String(t).split('・')[0];
   if(PLACE_KINDS[5][1].test(h))return 5;            // 供養塔・首塚は墓
   const i=PLACE_KINDS.findIndex(k=>k[1].test(h));return i<0?8:i};
 const places=list=>[...list].sort((a,b)=>placeKind(a[0])-placeKind(b[0])||a[0].localeCompare(b[0],'ja'));
+const PLACE_COLOR={shiro:'#2f4f7a',ikusa:'#a3321f',ato:'#8a6410',tera:'#6b4a8a',yashiro:'#c2531b',haka:'#5c5f66',hi:'#2f7a72',kura:'#3d6a27',chi:'#7a5a3a'};
+const PLACE_PIC={
+shiro:'M12 1 6 6h2v3H5l-3 4h3l-1 9h6v-4h4v4h6l-1-9h3l-3-4h-3V6h2z',
+ikusa:'M3 2l2 0 11 11 2-2 1 1-2 3 4 4-2 2-4-4-3 2-1-1 2-2L2 5zM21 2h-2L13 8l3 3 5-6zM8 13l-1-1-2 2 2 2-4 4 2 2 4-4 2 2 2-2z',
+ato:'M5 2h2v20H5zM8 3h11l-3 4 3 4H8z',
+tera:'M11 1h2v3h-2zM12 3 4 9h16zM6 10h12v2H6zM12 11 2 17h20zM5 18h3v4H5zM16 18h3v4h-3zM10 18h4v4h-4z',
+yashiro:'M1 3c7 2 15 2 22 0v3H1zM3 8h18v2H3zM6 6h2.5v16H6zM15.5 6H18v16h-2.5zM11 6h2v3h-2z',
+haka:'M9 2h6l2 3v12H7V5zM5 18h14v2H5zM3 21h18v2H3z',
+hi:'M12 2a3.5 3.5 0 110 7 3.5 3.5 0 010-7zM6 18c0-5 2.5-8 6-8s6 3 6 8zM4 19h16v3H4z',
+kura:'M12 2 2 7v2h20V7zM4 10h3v9H4zM10.5 10h3v9h-3zM17 10h3v9h-3zM2 20h20v2H2z',
+chi:'M12 2a7 7 0 00-7 7c0 5 7 13 7 13s7-8 7-13a7 7 0 00-7-7zm0 4.5a2.5 2.5 0 110 5 2.5 2.5 0 010-5z'};
+const placeBadge=t=>{const k=PLACE_KINDS[placeKind(t)][0];return`<span class="pk" style="--c:${PLACE_COLOR[k]}"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="${PLACE_PIC[k]}"/></svg>${esc(t)}</span>`};
 const sel=(k,cur,opts)=>`<select data-s="${k}">${opts.map(([v,n])=>`<option value="${esc(v)}"${String(v)===String(cur)?' selected':''}>${esc(n)}</option>`).join('')}</select>`;
 
 /* 一覧の画像は家紋だけ。詳細は肖像を優先し、無ければ家紋 */
@@ -531,7 +546,7 @@ function vDetail(p){
   <h2>基本データ</h2><div class="box"><table class="kv">${base.map(r=>`<tr><th>${esc(r[0])}</th><td>${esc(r[1])}</td></tr>`).join('')}</table></div></section>
   ${events.length?`<section id="life"><h2>年表と合戦</h2><div class="box tlbox"><div class="tl">${events.map(e=>`<div><b>${esc(e.y)}${age(e.y)}</b>${e.h}</div>`).join('')}</div></div></section>`:''}
   ${rel||ft?`<section id="rel">${rel}${ft}</section>`:''}
-  ${g.pl?.length?`<section id="more"><h2>ゆかりの地</h2>${places(g.pl).map(l=>`<div class="box" style="display:flex;gap:8px;align-items:center"><details style="flex:1;min-width:0"><summary style="justify-content:flex-start"><span class="tag">${esc(l[0])}</span><span>${esc(l[1])}<span class="muted">　${esc(pref(l[2]))}</span></span></summary><div>${esc(l[3])}</div><div class="muted">${esc(l[2])}</div></details>${ext('https://www.google.com/maps/search/?api=1&query='+encodeURIComponent(l[1]+' '+l[2]),ICON_MAP,'Googleマップで開く')}</div>`).join('')}</section>`:''}
+  ${g.pl?.length?`<section id="more"><h2>ゆかりの地</h2>${places(g.pl).map(l=>`<div class="box" style="display:flex;gap:8px;align-items:center"><details style="flex:1;min-width:0"><summary style="justify-content:flex-start">${placeBadge(l[0])}<span>${esc(l[1])}<span class="muted">　${esc(pref(l[2]))}</span></span></summary><div>${esc(l[3])}</div><div class="muted">${esc(l[2])}</div></details>${ext('https://www.google.com/maps/search/?api=1&query='+encodeURIComponent(l[1]+' '+l[2]),ICON_MAP,'Googleマップで開く')}</div>`).join('')}</section>`:''}
   ${g.read?.length?`<section id="read"><h2>読み物</h2>${g.read.map(([t,items])=>`<details class="box read"><summary><b>${esc(t)}</b></summary>${items.map(([k,a,b])=>k==='h'?`<h3>${a}</h3>`:k==='q'?`<blockquote><p>${a}</p><cite>${b}</cite></blockquote>`:`<p>${a}</p>`).join('')}</details>`).join('')}</section>`:''}`;
   return `<div class="top"><div class="head" style="margin:0"><h1 class="one" style="font-size:17px;letter-spacing:0">${esc(p.n)}</h1>${p.u?wiki(p.u):''}<button data-fav="${p.id}" class="round arrow ${fav?'on':''}" title="お気に入り" aria-label="お気に入り" aria-pressed="${fav}">${PIC.star}</button></div>
   ${game?'':`<div class="seg">${chaps.map(([k,n])=>`<button data-chap="${k}">${PIC[k]}${n}</button>`).join('')}</div>`}</div>
