@@ -98,7 +98,7 @@ NOT_SITE_FILES = {
 }
 
 # 参照を拾うファイル（画面として配るもの）
-SCAN = ['index.html', 'app.js', 'sw.js', 'manifest.json', 'remains-help.js', 'retainers/index.html']
+SCAN = ['index.html', 'app.js', 'sw.js', 'manifest.json', 'remains-help.js', 'retainers/index.html', 'zukan/index.html']
 
 
 def resolve(base_file, ref):

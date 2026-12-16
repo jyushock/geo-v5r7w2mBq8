@@ -9797,16 +9797,16 @@ map.on('zoomend', () => { isZooming = false; });
         document.getElementById('nearby-main-view').style.display = '';
     }
 
-    /* ══ 家臣団ビュー ════════════════════════════════════════════════════
-       中身は retainers/index.html（家臣団の表示側。取得ツールは D:\work\SamuraiRetainers）を iframe で出す。
+    /* ══ 武将図鑑ビュー ════════════════════════════════════════════════════
+       中身は zukan/index.html（家臣団のデータは retainers/data.js。取得ツールは D:\work\SamuraiRetainers）を iframe で出す。
        地図のページを離れずにメニューの中で開くので、閉じても地図・検索・メニューの状態は残る
        （別ページに移ると、戻ったときに castle.js などを読み直し、ホーム画面アプリでは戻る手段も無い）。
        iframe は初めて開いたときに作り、閉じても消さない。データ（data.js 5.8MB）を開くたびに
        読み直さないためで、選んだ家・年・検索語も次に開いたときにそのまま残る。 */
-    /* 'retainers/index.html' ではなくフォルダで指す。本番（Cloudflare Workers の静的配信）は
-       /retainers/index.html を /retainers/ へ 307 で転送し、sw.js は転送先の URL で保存するため、
+    /* 'zukan/index.html' ではなくフォルダで指す。本番（Cloudflare Workers の静的配信）は
+       /zukan/index.html を /zukan/ へ 307 で転送し、sw.js は転送先の URL で保存するため、
        index.html で指すとオフライン時に保存分が見つからない（2026-09-12 に本番で確認） */
-    const RETAINERS_URL = 'retainers/';
+    const RETAINERS_URL = 'zukan/';
     function showRetainersView() {
         setPanelLifted(true);
         document.getElementById('nearby-main-view').style.display = 'none';
@@ -9819,7 +9819,7 @@ map.on('zoomend', () => { isZooming = false; });
         if (!wrap.querySelector('iframe')) {
             const frame = document.createElement('iframe');
             frame.src = RETAINERS_URL;
-            frame.title = '家臣団';
+            frame.title = '武将図鑑';
             wrap.appendChild(frame);
         }
         showRetainersView();

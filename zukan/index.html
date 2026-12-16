@@ -1,0 +1,421 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>武将図鑑</title>
+<style>
+:root{color-scheme:light;--bg:#f6f5f1;--p1:#ffffff;--p2:#efede6;--line:#dbd7cb;--ink:#22212a;--sub:#6b6875;--gold:#d8b25f;--goldt:#8a6410;
+--c0:#4f9ddb;--c1:#e0654c;--c2:#63bd82;--c3:#d8b25f;
+--head:"Hiragino Sans","Noto Sans JP","Yu Gothic UI","Meiryo",sans-serif}
+*{box-sizing:border-box}
+html,body{margin:0}
+body{background:var(--bg);color:var(--ink);font:14px/1.55 "Yu Gothic UI","Hiragino Sans","Noto Sans JP",sans-serif;-webkit-text-size-adjust:100%}
+a{color:inherit;text-decoration:none}
+button,select,input{font:inherit;color:inherit}
+button{cursor:pointer;background:var(--p2);border:1px solid var(--line);border-radius:99px;min-height:34px;padding:2px 12px;white-space:nowrap}
+button.on{background:var(--gold);border-color:var(--goldt);color:#1b1608;font-weight:700}
+select,input[type=search]{font-size:16px;background:var(--p2);border:1px solid var(--line);border-radius:10px;min-height:38px;min-width:0;max-width:100%}
+.wrap{max-width:720px;margin:0 auto;padding:0 10px 90px}
+.top{position:sticky;top:0;z-index:10;background:var(--bg);max-width:720px;margin:0 auto;padding:6px 10px;border-bottom:1px solid var(--line)}
+.head{display:flex;align-items:center;gap:6px;margin-bottom:6px}
+.head h1{flex:1;min-width:0;margin:0;font:700 21px var(--head);letter-spacing:.2em;white-space:nowrap}
+.btn{display:inline-flex;align-items:center;border:1px solid var(--line);border-radius:99px;background:var(--p2);min-height:34px;padding:2px 11px;white-space:nowrap}
+.seg{display:flex;gap:6px;overflow-x:auto;scrollbar-width:none;margin-top:6px}.seg>*{flex:none}
+.sels{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:6px;margin-top:6px}
+h2{font:700 15.5px var(--head);color:var(--goldt);margin:20px 0 8px;display:flex;align-items:center;gap:6px}
+h2::after{content:"";flex:1;height:1px;background:linear-gradient(90deg,var(--line),transparent)}
+h3{font-size:13.5px;margin:10px 0 4px}
+.muted{color:var(--sub);font-size:12px}
+.box{background:var(--p1);border:1px solid var(--line);border-radius:12px;padding:10px 12px;margin-bottom:8px}
+.tag{display:inline-block;font-size:11px;border:1px solid var(--line);border-radius:4px;padding:0 5px;background:var(--p2);white-space:nowrap}
+.rel{display:flex;gap:6px;flex-wrap:wrap}
+.chip{display:inline-block;border:1px solid var(--line);border-radius:99px;background:var(--p2);padding:4px 11px;font-size:13px}
+.pt{position:relative;background:radial-gradient(circle at 50% 30%,#fbfaf6,#e4e0d4);overflow:hidden;display:flex;align-items:center;justify-content:center;flex:none}
+.pt>img{width:100%;height:100%;object-fit:cover;object-position:top}
+.row{display:flex;gap:10px;align-items:center;padding:7px 0;border-bottom:1px solid var(--line);min-height:62px}
+.row .info{flex:1;min-width:0}
+.row b{font:700 16.5px var(--head)}
+.one{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.val{font:700 19px var(--head);text-align:right;min-width:40px}
+.val small{display:block;font:400 10px sans-serif;color:var(--sub)}
+.bar{display:block;height:5px;background:#e6e3da;border-radius:3px;overflow:hidden}.bar i{display:block;height:100%}
+.abl{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:4px}
+.abl div{background:var(--p2);border-radius:8px;text-align:center;font-size:11px;color:var(--sub);padding:2px 0}
+.abl b{display:block;font:700 17px var(--head);color:var(--ink)}
+.work h4{margin:0 0 4px;font:700 14px var(--head);display:flex;justify-content:space-between}.work h4 small{font:400 11px sans-serif;color:var(--sub)}
+.items{display:flex;flex-wrap:wrap;gap:4px;margin-top:6px}
+.grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(96px,1fr));gap:8px;margin-top:8px}
+.tile{text-align:center;font-size:12.5px;min-width:0}
+.strip{display:flex;gap:8px;overflow-x:auto;scrollbar-width:none}.strip>.tile{width:84px;flex:none}
+.kana{position:fixed;right:1px;top:50%;transform:translateY(-35%);z-index:9;display:flex;flex-direction:column;align-items:center}
+.kana button{background:#fffd;border:0;border-radius:4px;min-height:0;padding:1px 5px;font-size:11px;line-height:1.5}
+table{border-collapse:collapse;width:100%;font-size:12.5px}
+th,td{padding:5px 6px;border-bottom:1px solid var(--line);text-align:left;vertical-align:top}
+.kv th{width:76px;color:var(--sub);font-weight:400;white-space:nowrap}
+.tw{overflow-x:auto}
+svg{display:block;width:100%;max-width:520px;margin:0 auto;height:auto;fill:var(--ink)}
+details summary{cursor:pointer;min-height:32px;display:flex;justify-content:space-between;align-items:center;gap:8px}
+/* 家紋 */
+.mon{display:inline-flex;align-items:center;justify-content:center;flex:none;width:46px;height:46px;border-radius:10px;background:#fff;border:1px solid var(--line)}
+.mon img{width:82%;height:82%;object-fit:contain}
+.mon i{font-style:normal;font-weight:700;color:var(--sub);font-size:18px}
+.mon.s{width:32px;height:32px;border-radius:8px}
+.mon.big{width:100%;height:auto;aspect-ratio:1}.mon.big img{width:64%;height:64%}
+.mon.huge{position:absolute;inset:0;width:100%;height:100%;border:0;border-radius:0}.mon.huge img{width:56%;height:56%}
+/* 外部サイトへのリンクはアイコンで示す */
+.ico{display:inline-flex;align-items:center;justify-content:center;flex:none;width:36px;height:36px;border-radius:50%;background:#fff;border:1px solid var(--line)}
+.ico svg{width:22px;height:22px;margin:0}
+/* 詳細 */
+.hero{position:relative;height:min(58vh,480px);min-height:280px;margin:0 -10px}
+.hero>.pt{position:absolute;inset:0}
+.hero::after{content:"";position:absolute;inset:0;background:linear-gradient(transparent 55%,var(--bg));pointer-events:none}
+.vname{color:#fff;position:absolute;right:10px;top:12px;writing-mode:vertical-rl;font:700 30px var(--head);letter-spacing:.14em;z-index:2;text-shadow:0 0 8px #000,0 0 3px #000}
+.vname small{font-size:12px;letter-spacing:.2em;margin-left:4px}
+.hero.nofc .vname{color:var(--ink);text-shadow:none}
+.arrow{min-width:36px;padding:0 10px;justify-content:center}.arrow.off{opacity:.3}
+.apt{display:grid;grid-template-columns:repeat(5,1fr);gap:4px}
+.apt div{background:var(--p2);border-radius:8px;text-align:center;font-size:11px;padding:3px 0}
+.apt b{display:block;font:700 20px var(--head)}
+.tabs{display:grid;grid-template-columns:1fr 1fr;gap:6px;margin:8px 0}
+/* 年表（年の下に年齢） */
+.tl{border-left:2px solid var(--gold);margin-left:52px;padding-left:12px}
+.tl>div{position:relative;padding:5px 0;min-height:44px}
+.tl>div>b{position:absolute;right:calc(100% + 18px);font:700 12px var(--head);text-align:right;white-space:nowrap}
+.tl>div>b small{display:block;font-weight:400;color:var(--sub)}
+.tlbox{max-height:60vh;overflow-y:auto}
+.tl .bt{background:var(--p2);border-radius:8px;padding:5px 8px}
+/* 読み物 */
+.read summary{justify-content:flex-start}.read summary::before{content:"▸";color:var(--goldt)}.read[open] summary::before{content:"▾"}
+.read p{margin:8px 0;line-height:1.85}.read a{color:var(--goldt);text-decoration:underline}
+.read h3{margin:16px 0 4px;color:var(--goldt)}
+.read blockquote{margin:8px 0;padding:6px 10px;background:var(--p2);border-radius:8px}.read blockquote p{margin:0;font-weight:700}.read cite{display:block;font-size:11px;color:var(--sub);font-style:normal}
+/* 関係と家系図 */
+.fam{display:block;background:var(--p1);border:1px solid var(--line);border-radius:10px;padding:5px 8px;text-align:center;min-width:0}
+.fam b{display:block;font-size:13.5px}.fam span{display:block;font-size:11px;color:var(--sub);line-height:1.35}
+.fam.link{border-color:var(--goldt);border-width:2px}
+.fam summary{display:block;min-height:0}.fam p{font-size:12px;text-align:left;margin:6px 0 2px}.fam a{font-size:12px;color:var(--goldt)}
+.lv{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:6px;align-items:start;border-radius:12px;padding:6px;background:var(--p2)}
+.lv+.lv{margin-top:8px}
+.lv .fam[open]{grid-column:1/-1}
+.lv.lord{background:#f8efd6}.lv.vassal{background:#e3f0fa}.lv.ally{background:#e4f3e9}
+.lvh{grid-column:1/-1;font-size:12px;font-weight:700;color:var(--sub);text-align:center}
+.vline{width:2px;height:18px;background:var(--goldt);margin:0 auto}
+.me{width:max-content;max-width:100%;margin:0 auto;border-radius:10px;padding:7px 22px;background:var(--gold);border:2px solid var(--goldt);color:#1b1608;font-weight:700}
+.fam.self{background:var(--gold);border:2px solid var(--goldt);color:#1b1608}.fam.self span{color:#1b1608}
+.couple{display:flex;justify-content:center;align-items:flex-start;gap:6px}
+.couple>.fam,.couple>.stack{flex:1;max-width:170px;min-width:0}
+.couple>i{font-style:normal;color:var(--goldt);font-weight:700;margin-top:12px}
+.stack{display:flex;flex-direction:column;gap:4px}
+.kids{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:6px;margin-top:4px}
+.sib{margin-top:14px}
+/* 家臣団 */
+.pyr{text-align:center;margin-bottom:8px}.pyr .rel{justify-content:center}
+@media (min-width:900px){
+  .wrap,.top{max-width:1100px}
+  .list{display:grid;grid-template-columns:1fr 1fr;column-gap:18px}
+  .detail{display:grid;grid-template-columns:400px minmax(0,1fr);gap:22px;align-items:start}
+  .detail>.left{position:sticky;top:56px}
+  .hero{margin:8px 0;height:calc(100vh - 80px);max-height:600px;border-radius:14px;overflow:hidden}
+}
+</style>
+</head>
+<body>
+<div id="app"></div>
+<script src="../retainers/data.js"></script>
+<script>
+const $=s=>document.querySelector(s);
+const esc=s=>String(s??'').replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+const nosp=s=>String(s??'').replace(/\s|\(.*?\)|（.*?）/g,'');
+const AB=['統率','武勇','知略','政務'];
+/* 公開しているのは家臣団のデータ（../retainers/data.js の DATA）だけ。
+   能力値・記事・肖像を含むデータは、利用者がファイルから読み込み、この端末の IndexedDB に置く */
+let Z=null, D={titles:[],taikou:{ab:[],sk:[],pf:[]},houses:[]}, B=[], R=[], ID=new Map(), NAME=new Map(), HOUSEN=[];
+const tight=n=>String(n??'').replace(/\s+/g,'');
+const crestUrl=img=>img?'../retainers/'+img:null;
+function publicBusho(){
+  const seen=new Map(), houseName=new Map(DATA.houses.map(h=>[h.key,h.name]));
+  DATA.people.forEach(p=>{
+    const k=tight(p.n);if(seen.has(k))return;
+    const prof=[['家',houseName.get(p.house)],['生没年',p.b||p.d?(p.b||'?')+'–'+(p.d||'?'):''],['身分区分',p.rank],['出身国',p.kuni],['主君',p.lords.map(l=>l.t).join('、')]].filter(r=>r[1]);
+    const names=a=>[].concat(a||[]);
+    seen.set(k,{id:seen.size+1,n:p.n,kana:'',b:p.b,d:p.d,house:houseName.get(p.house),alias:[],face:null,kamon:crestUrl(p.crest?.img),u:p.u,
+      pg:{prof,ft:{parents:names(p.father).map(n=>[n,null,'父']),spouses:[],siblings:[],children:names(p.children).map(n=>[n,null,''])}}});
+  });
+  return [...seen.values()];
+}
+function init(bundle){
+  Z=bundle;
+  if(Z){
+    const img=k=>k?Z.images[k]||null:null;
+    D={titles:Z.titles,taikou:Z.taikou};
+    B=Z.busho.map(p=>({...p,face:img(p.face),kamon:img(p.kamon)}));
+  }else{D={titles:[],taikou:{ab:[],sk:[],pf:[]}};B=publicBusho()}
+  ID=new Map(B.map(p=>[p.id,p]));NAME=new Map();
+  const byName=new Map();
+  B.forEach(p=>{const k=nosp(p.n);if(!NAME.has(k))NAME.set(k,p);if(!byName.has(tight(p.n)))byName.set(tight(p.n),p.id)});
+  R=DATA.people.map((p,i)=>({i,h:p.house,n:p.n,t:p.t,b:p.b,d:p.d,rank:p.rank,par:p.parent,lords:p.lords.map(l=>l.t),kuni:p.kuni,
+    father:p.father,children:p.children,crest:crestUrl(p.crest?.img),u:p.u,id:byName.get(tight(p.n))}));
+  D.houses=DATA.houses.map(h=>({key:h.key,name:h.name,crest:crestUrl(h.crestImg),ranks:h.ranks,
+    lords:h.lords.map(l=>{const n=l.n.split(' / ')[0];return{t:l.t,n,from:l.from,id:byName.get(tight(n))}}),years:h.years.map(y=>y.y).filter(Boolean)}));
+  const m={};B.forEach(p=>p.house&&(m[p.house]=(m[p.house]||0)+1));HOUSEN=Object.entries(m).sort((a,b)=>b[1]-a[1]);
+  Object.assign(S,{sort:Z?'sum':'birth',flag:'',house:'',limit:80,work:''});
+}
+const idb=(mode,fn)=>new Promise((ok,ng)=>{
+  const o=indexedDB.open('zukan',1);
+  o.onupgradeneeded=()=>o.result.createObjectStore('kv');
+  o.onerror=()=>ng(o.error);
+  o.onsuccess=()=>{const db=o.result, t=db.transaction('kv',mode), r=fn(t.objectStore('kv'));
+    t.oncomplete=()=>{db.close();ok(r.result)};t.onerror=t.onabort=()=>{db.close();ng(t.error)}};
+});
+async function importFile(file){
+  try{
+    const z=JSON.parse(await file.text());
+    if(z.app!=='zukan'||!Array.isArray(z.busho)||!z.images)throw new Error('武将図鑑のデータファイルではありません');
+    await idb('readwrite',st=>st.put(z,'bundle'));
+    if(navigator.storage?.persist)navigator.storage.persist();
+    init(z);go('#');
+  }catch(e){alert('読み込めませんでした：'+e.message)}
+}
+async function removeData(){
+  if(!confirm('この端末に読み込んだデータを削除します。'))return;
+  await idb('readwrite',st=>st.delete('bundle'));init(null);go('#');
+}
+const picker=label=>`<label class="btn" style="cursor:pointer">${label}<input type="file" accept=".json,application/json" data-import="1" hidden></label>`;
+function vData(){
+  return `<div class="top"><div class="head" style="margin:0"><a class="btn" href="#">‹ 図鑑</a><h1>データ</h1></div></div><div class="wrap"><div class="box">${
+    Z?`<p>読み込み済みです（${esc(Z.made)} 作成、${Z.busho.length.toLocaleString()}人）。</p>${picker('入れ替える')} <button data-remove="1">削除</button>`
+     :`<p>能力値・記事・肖像は、データファイルを読み込むと出ます。データはこの端末の中だけに置きます。</p>${picker('データを読み込む')}`
+  }</div></div>`;
+}
+const total=p=>p.st?p.st.reduce((a,b)=>a+(+b||0),0):0;
+const sortValue=p=>S.sort==='sum'?total(p):+(p.st?.[AB.indexOf(S.sort)])||0;
+const byAbility=()=>S.sort==='sum'||AB.includes(S.sort);
+const sortLabel=()=>S.sort==='sum'?'合計':S.sort;
+const store={get(k){try{return JSON.parse(localStorage.getItem('zukan.'+k))||[]}catch(e){return[]}},set(k,v){try{localStorage.setItem('zukan.'+k,JSON.stringify(v))}catch(e){}}};
+const T=s=>D.titles.find(t=>t.slug===s);
+const val=(p,s,l)=>{const r=p.v&&p.v[s];if(!r)return null;const i=T(s).labels.indexOf(l);return i<0?null:r[i]};
+function stOf(p,s){if(!p.v||!p.v[s])return null;const g=(...l)=>{for(const x of l){const v=val(p,s,x);if(v!=null)return v}return null};return[g('統率','采配'),g('武勇','戦闘','戦才'),g('知略','智謀','智才'),g('政務','政治','政才','内政')].map(v=>v==null?null:Math.round(v*T(s).scale))}
+const skills=p=>{const r=p.v&&p.v.shinsei;return r?r.slice(4).filter(x=>x&&x!=='-'):[]};
+const pref=c=>(String(c).match(/^(北海道|東京都|京都府|大阪府|.{2,3}県)/)||['その他'])[0];
+const sel=(k,cur,opts)=>`<select data-s="${k}">${opts.map(([v,n])=>`<option value="${esc(v)}"${String(v)===String(cur)?' selected':''}>${esc(n)}</option>`).join('')}</select>`;
+
+/* 一覧の画像は家紋だけ。詳細は肖像を優先し、無ければ家紋 */
+const mon=(src,name,cls='mon')=>src?`<span class="${cls}"><img src="${src}" loading="lazy" alt=""></span>`:`<span class="${cls}"><i>${esc(String(name).slice(0,1))}</i></span>`;
+const years=p=>p.b||p.d?(p.b||'?')+'–'+(p.d||'?'):'生没年不明';
+
+/* 外部サイトへのリンクのアイコン */
+const ICON_WIKI='<svg viewBox="0 0 24 24" aria-hidden="true"><text x="12" y="18" text-anchor="middle" font-family="Georgia,\'Times New Roman\',serif" font-size="19" style="fill:#111">W</text></svg>';
+const ICON_MAP='<svg viewBox="0 0 24 24" aria-hidden="true"><defs><clipPath id="pin"><path d="M12 1.5c-4.4 0-8 3.5-8 7.9 0 5.7 6.6 8.6 7.3 13.1.1.7 1.3.7 1.4 0 .7-4.5 7.3-7.4 7.3-13.1 0-4.4-3.6-7.9-8-7.9z"/></clipPath></defs><g clip-path="url(#pin)"><path style="fill:#4285f4" d="M0 0h24v24H0z"/><path style="fill:#ea4335" d="M0 0h13L0 13z"/><path style="fill:#fbbc04" d="M0 13l8-7 4 5-8 8z"/><path style="fill:#34a853" d="M4 19L20 3v21H4z"/></g><circle cx="12" cy="9.4" r="2.8" style="fill:#fff"/></svg>';
+const ext=(href,icon,label)=>`<a class="ico" href="${href}" target="_blank" rel="noopener" title="${label}" aria-label="${label}">${icon}</a>`;
+
+/* ========== 図鑑（上に検索、下に一覧） ========== */
+const S={tab:'person',q:'',house:'',sort:'sum',flag:'',view:'list',limit:80,kv:'当主別',kyear:0,khouse:'takeda',chap:null};
+function filtered(){
+  const q=nosp(S.q), fav=store.get('fav'), recent=store.get('recent');
+  const a=B.filter(p=>{
+    if(q&&!nosp(p.n+p.kana+(p.alias||[]).join('')).includes(q))return false;
+    if(S.house&&p.house!==S.house)return false;
+    if(S.flag==='肖像あり'&&!p.face)return false;
+    if(S.flag==='記事あり'&&!p.pg)return false;
+    if(S.flag==='お気に入り'&&!fav.includes(p.id))return false;
+    if(S.flag==='最近見た'&&!recent.includes(p.id))return false;
+    return true;
+  });
+  a.sort(byAbility()?(x,y)=>sortValue(y)-sortValue(x):S.sort==='birth'?(x,y)=>(x.b||9999)-(y.b||9999):S.sort==='name'?(x,y)=>x.n.localeCompare(y.n,'ja'):(x,y)=>(x.kana||'ん').localeCompare(y.kana||'ん','ja'));
+  if(S.flag==='最近見た')a.sort((x,y)=>recent.indexOf(x.id)-recent.indexOf(y.id));
+  return a;
+}
+const row=p=>`<a class="row" href="#b/${p.id}">${mon(p.kamon,p.house||p.n)}<div class="info"><div class="one"><b>${esc(p.n)}</b> <span class="muted">${esc(p.kana)}</span></div><div class="muted one">${esc(p.house)}　${years(p)}</div></div>${byAbility()?`<div class="val">${sortValue(p)||'—'}<small>${sortLabel()}</small></div>`:''}</a>`;
+const tile=p=>`<a class="tile" href="#b/${p.id}">${mon(p.kamon,p.house||p.n,'mon big')}<div class="one">${esc(p.n)}</div><div class="muted one">${byAbility()?sortLabel()+' '+(sortValue(p)||'—'):esc(p.house)}</div></a>`;
+const more=n=>n>S.limit?`<p style="text-align:center"><button data-more="1">さらに表示（残り${(n-S.limit).toLocaleString()}人）</button></p>`:'';
+function bodyHtml(){
+  const a=filtered(), shown=a.slice(0,S.limit), head=`<div class="muted" style="margin:6px 0">${a.length.toLocaleString()}人</div>`;
+  if(S.view==='tile')return head+`<div class="grid">${shown.map(tile).join('')}</div>`+more(a.length);
+  if(S.view==='table')return head+`<div class="tw"><table><tr><th>氏名</th><th>家</th>${byAbility()?`<th>${sortLabel()}</th>`:''}<th>生年</th><th>没年</th></tr>${shown.map(p=>`<tr data-go="#b/${p.id}"><td class="one">${esc(p.n)}</td><td class="one">${esc(p.house)}</td>${byAbility()?`<td>${sortValue(p)||'—'}</td>`:''}<td>${p.b||''}</td><td>${p.d||''}</td></tr>`).join('')}</table></div>`+more(a.length);
+  return head+`<div class="list">${shown.map(row).join('')}</div>`+more(a.length);
+}
+function vList(){
+  return `<div class="top"><div class="head"><h1>${parent===window?'武将図鑑':''}</h1><a class="btn" href="#k">家臣団</a></div>
+  <input type="search" id="q" style="width:100%" value="${esc(S.q)}" placeholder="名前・読み・別名で探す">
+  <div class="sels">${sel('house',S.house,[['','すべての家'],...HOUSEN.map(([h,n])=>[h,h+'（'+n+'）'])])}${sel('sort',S.sort,[...(Z?[['sum','合計順'],...AB.map(a=>[a,a+'順']),['kana','読み順']]:[['name','名前順']]),['birth','生年順']])}${sel('view',S.view,[['list','行で表示'],['tile','札で表示'],['table','表で表示']])}</div>
+  <div class="seg">${['',...(Z?['肖像あり','記事あり']:[]),'お気に入り','最近見た'].map(f=>`<button data-flag="${f}" class="${S.flag===f?'on':''}">${f||'全員'}</button>`).join('')}<a class="btn" href="#d">データ</a></div></div>
+  <div class="wrap">${Z?'':`<div class="box" style="margin-top:8px">能力値・記事・肖像を見るには、データファイルを読み込みます。<div style="margin-top:6px">${picker('データを読み込む')}</div></div>`}<div id="body">${bodyHtml()}</div></div>${S.sort==='kana'&&S.view==='list'?`<div class="kana">${[...'あかさたなはまやらわ'].map(k=>`<button data-jump="${k}">${k}</button>`).join('')}</div>`:''}`;
+}
+
+/* ========== ゲームの情報（詳細画面の「ゲーム」タブ） ========== */
+const hasGame=p=>!!(p.st||p.v||p.tk);
+function radar(s){
+  const at=(i,v)=>{const a=Math.PI/2*i-Math.PI/2,r=Math.min(v,120)/120*80;return[150+r*Math.cos(a),100+r*Math.sin(a)].join(',')};
+  return `<svg viewBox="0 0 300 200">${[40,80,120].map(v=>`<polygon points="${[0,1,2,3].map(i=>at(i,v))}" style="fill:none" stroke="#dbd7cb"/>`).join('')}<polygon points="${s.map((v,i)=>at(i,+v||0))}" style="fill:#d8b25f" opacity=".6"/>
+  <text x="150" y="14" text-anchor="middle" font-size="12">統率 ${s[0]??'—'}</text><text x="236" y="104" font-size="12">武勇 ${s[1]??'—'}</text><text x="150" y="196" text-anchor="middle" font-size="12">知略 ${s[2]??'—'}</text><text x="64" y="104" text-anchor="end" font-size="12">政務 ${s[3]??'—'}</text></svg>`;
+}
+const ABILITY=['統率','武勇','知略','政務','政治','戦闘','智謀','采配','政才','戦才','智才','内政','外政','知能','魅力','教養','野望','野心'];
+const bar=(v,i)=>`<span class="bar"><i style="width:${Math.min(+v||0,120)/1.2}%;background:var(--c${i??0})"></i></span>`;
+function workCard(p,t){
+  const r=p.v&&p.v[t.slug];if(!r)return '';
+  const nums=[], items=[];
+  t.labels.forEach((l,i)=>{
+    const v=r[i];if(v==null||v===''||v==='-')return;
+    if(ABILITY.includes(l)&&typeof v==='number')nums.push(`<div>${esc(l)}<b>${v}</b></div>`);
+    else items.push(`<span class="tag">${esc(l)} ${esc(v)}</span>`);
+  });
+  return `<div class="box work"><h4>${esc(t.name)}<small>${t.year}年</small></h4>${nums.length?`<div class="abl">${nums.join('')}</div>`:''}${items.length?`<div class="items">${items.join('')}</div>`:''}</div>`;
+}
+function gameBody(p){
+  if(!hasGame(p))return '<p class="muted">この武将のゲームの情報はありません。</p>';
+  const hist=D.titles.map(t=>({t,v:stOf(p,t.slug)})).filter(x=>x.v&&x.v.some(v=>v!=null));
+  const apt=['足軽','騎馬','弓','鉄砲','水軍'].map(k=>[k,val(p,'kakushin',k)]).filter(x=>x[1]);
+  return `${p.st?`<div class="box">${radar(p.st)}<div class="muted" style="text-align:center">${esc(p.stFrom)}の値</div></div>`:''}
+  ${skills(p).length?`<div class="rel">${skills(p).map(n=>`<span class="chip">${esc(n)}</span>`).join('')}</div>`:''}
+  ${apt.length?`<h3>兵科の適性</h3><div class="apt">${apt.map(([k,v])=>`<div>${k}<b>${esc(v)}</b></div>`).join('')}</div>`:''}
+  ${hist.length?`<h3>作品ごとの能力値（${hist.length}作品）</h3><div class="box"><table><tr><th>作品</th>${AB.map(x=>`<th>${x}</th>`).join('')}</tr>${hist.map(h=>`<tr><td>${esc(h.t.name)}</td>${h.v.map((v,i)=>`<td>${v??'—'}${v==null?'':bar(v,i)}</td>`).join('')}</tr>`).join('')}</table></div>`:''}
+  ${p.v?`<h3>作品別の詳細データ</h3>${[...D.titles].reverse().map(t=>workCard(p,t)).join('')}`:''}
+  ${p.tk?`<details class="box"><summary>太閤立志伝Vの人物像と技能</summary><table class="kv">${D.taikou.pf.map((n,i)=>`<tr><th>${n}</th><td>${esc(p.tk.pf[i])}</td></tr>`).join('')}</table><div>${D.taikou.sk.map((n,i)=>p.tk.sk[i]?`<span class="tag">${n} ${'★'.repeat(p.tk.sk[i])}</span> `:'').join('')}</div></details>`:''}`;
+}
+/* ========== 詳細 ========== */
+const short=n=>String(n).replace(/\(.*?\)|（.*?）/g,'');
+function card(name,note,id,cls=''){
+  const p=id!=null?ID.get(id):NAME.get(nosp(name));
+  const inner=`<b>${esc(short(name))}</b>${note?`<span>${esc(note)}</span>`:''}`;
+  return p?`<a class="fam link ${cls}" href="#b/${p.id}">${inner}</a>`:`<div class="fam ${cls}">${inner}</div>`;
+}
+/* 人物の関係。敵は出さず、血縁は家系図がある人なら家系図にまとめる */
+const FAMILY=/父|母|子|兄|弟|姉|妹|妻|室|夫|娘|婿|嫁|孫|甥|姪|叔|伯|従|男|女|嫡/, FOE=/敵|対立|討った/;
+function relations(p){
+  const rel=(p.pg?.rel||[]).filter(r=>r[0]!=='foe'&&!FOE.test(r[2])&&!(p.pg.ft&&r[0]==='kin'&&FAMILY.test(r[2])));
+  if(!rel.length)return '';
+  const g=k=>rel.filter(r=>r[0]===k);
+  const block=(title,list,cls)=>list.length?`<div class="lv ${cls}"><div class="lvh">${title}</div>${list.map(r=>{const q=NAME.get(nosp(r[1]));return`<details class="fam"><summary><b>${esc(short(r[1]))}</b><span>${esc(r[2])}</span></summary><p>${esc(r[3])}</p>${q?`<a href="#b/${q.id}">この人を図鑑で見る ›</a>`:''}</details>`}).join('')}</div>`:'';
+  const lord=g('lord'), vassal=g('vassal'), side=rel.filter(r=>r[0]!=='lord'&&r[0]!=='vassal');
+  return `<h2>人物の関係</h2><div class="muted" style="margin-bottom:6px">上が仕えた相手、下が従えた相手です。名前を押すと説明が開きます。</div>
+  ${block('主君',lord,'lord')}${lord.length?'<div class="vline"></div>':''}<div class="me">${esc(p.n)}</div>${vassal.length?'<div class="vline"></div>':''}${block('家臣',vassal,'vassal')}${side.length?'<div style="height:12px"></div>':''}${block('味方・仲間など',side,'ally')}`;
+}
+function tree(p){
+  const f=p.pg?.ft;
+  if(!f||!(f.parents.length+f.spouses.length+f.siblings.length+f.children.length))return '';
+  // 親と同じ名前の子は、氏名で引くと親の詳細へつながるので、リンクにしない
+  const same=new Set(f.parents.map(x=>nosp(x[0])));
+  const c=x=>x[1]==null&&same.has(nosp(x[0]))&&f.children.includes(x)?`<div class="fam"><b>${esc(short(x[0]))}</b></div>`:card(x[0],x[2],x[1]);
+  return `<h2>家系図</h2><div class="muted" style="margin-bottom:6px">太い枠の人は、押すと図鑑の詳細へ移ります。</div>
+  ${f.parents.length?`<div class="lvh">親</div><div class="couple">${f.parents.map(x=>c(x)).join('<i>＝</i>')}</div><div class="vline"></div>`:''}
+  <div class="couple"><div class="fam self"><b>${esc(p.n)}</b><span>本人</span></div>${f.spouses.length?`<i>＝</i><div class="stack">${f.spouses.map(x=>c(x)).join('')}</div>`:''}</div>
+  ${f.children.length?`<div class="vline"></div><div class="lvh">子（${f.children.length}人）</div><div class="kids">${f.children.map(x=>c(x)).join('')}</div>`:''}
+  ${f.siblings.length?`<details class="box sib"><summary>兄弟姉妹（${f.siblings.length}人）</summary><div class="kids">${f.siblings.map(x=>c(x)).join('')}</div></details>`:''}`;
+}
+const PROF_SKIP=['気性','義理','主義','行動','物欲','好み','酒','武器','出自','野心','性格','決断','思考','勇気','知性','戦略Lv','戦術Lv','札No.','改名'];
+function vDetail(p){
+  const g=p.pg||{}, fav=store.get('fav').includes(p.id);
+  const recent=store.get('recent').filter(x=>x!==p.id);store.set('recent',[p.id,...recent].slice(0,30));
+  const list=filtered(), at=list.indexOf(p), prev=at>0?list[at-1]:null, next=at>=0?list[at+1]:null;
+  const nav=(x,t,label)=>x?`<a class="btn arrow" href="#b/${x.id}" title="${label}：${esc(x.n)}">${t}</a>`:`<span class="btn arrow off">${t}</span>`;
+  const prof=(g.prof||[]).filter(r=>!PROF_SKIP.includes(r[0]));
+  const base=prof.length?prof:[['家',p.house],['生没年',years(p)],['別名',(p.alias||[]).join('、')]].filter(r=>r[1]);
+  const names=(Object.fromEntries(g.prof||[])['改名']||'').split('→').map(x=>x.trim()).filter(Boolean);
+  const age=y=>{const n=parseInt(y);return p.b&&n>=p.b&&(!p.d||n<=p.d)?`<small>${n-p.b+1}歳</small>`:''};
+  const events=[...(g.tl||[]).map(t=>({y:t[0],h:esc(t[1])})),...(g.bt||[]).map(b=>({y:b[0],h:`<div class="bt"><b>${esc(b[1])}</b>　${esc(b[4])}<div class="muted">${esc(b[2])} 対 ${esc(b[3])}</div></div>`}))].sort((a,b)=>(parseInt(a.y)||0)-(parseInt(b.y)||0));
+  const rel=relations(p), ft=tree(p), game=hasGame(p)&&S.tab==='game';
+  const chaps=[['sum','基本'],events.length&&['life','年表'],(rel||ft)&&['rel','縁'],g.pl?.length&&['more','地'],g.read?.length&&['read','読み物']].filter(Boolean);
+  const person=`<section id="sum">${names.length>1?`<h2>名前の移り変わり</h2><div class="rel" style="align-items:center">${names.map(n=>`<span class="chip">${esc(n)}</span>`).join('<span style="color:var(--goldt)">→</span>')}</div>`:p.alias?.length?`<h2>別の名前</h2><div class="rel">${p.alias.map(n=>`<span class="chip">${esc(n)}</span>`).join('')}</div>`:''}
+  <h2>基本データ</h2><div class="box"><table class="kv">${base.map(r=>`<tr><th>${esc(r[0])}</th><td>${esc(r[1])}</td></tr>`).join('')}</table></div>${p.pg?'':'<p class="muted">解説記事がない武将のため、台帳の情報だけを表示します。</p>'}</section>
+  ${events.length?`<section id="life"><h2>年表と合戦</h2>${p.b?'<div class="muted">年齢は数え年です。</div>':''}<div class="box tlbox"><div class="tl">${events.map(e=>`<div><b>${esc(e.y)}${age(e.y)}</b>${e.h}</div>`).join('')}</div></div></section>`:''}
+  ${rel||ft?`<section id="rel">${rel}${ft}</section>`:''}
+  ${g.pl?.length?`<section id="more"><h2>ゆかりの地</h2>${g.pl.map(l=>`<div class="box" style="display:flex;gap:8px;align-items:center"><details style="flex:1;min-width:0"><summary style="justify-content:flex-start"><span class="tag">${esc(l[0])}</span><span>${esc(l[1])}<span class="muted">　${esc(pref(l[2]))}</span></span></summary><div>${esc(l[3])}</div><div class="muted">${esc(l[2])}</div></details>${ext('https://www.google.com/maps/search/?api=1&query='+encodeURIComponent(l[1]+' '+l[2]),ICON_MAP,'Googleマップで開く')}</div>`).join('')}</section>`:''}
+  ${g.read?.length?`<section id="read"><h2>読み物</h2><div class="muted" style="margin-bottom:6px">見出しを押すと本文が開きます。</div>${g.read.map(([t,items])=>`<details class="box read"><summary><b>${esc(t)}</b></summary>${items.map(([k,a,b])=>k==='h'?`<h3>${a}</h3>`:k==='q'?`<blockquote><p>${a}</p><cite>${b}</cite></blockquote>`:`<p>${a}</p>`).join('')}</details>`).join('')}</section>`:''}`;
+  return `<div class="top"><div class="head" style="margin:0"><a class="btn" href="#">‹ 一覧</a><h1 class="one" style="font-size:17px;letter-spacing:0">${esc(p.n)}</h1>${nav(prev,'‹','前の武将')}${nav(next,'›','次の武将')}${p.u?ext(esc(p.u),ICON_WIKI,'Wikipediaで開く'):''}<button data-fav="${p.id}" class="arrow ${fav?'on':''}" title="お気に入り">★</button></div>
+  ${game?'':`<div class="seg">${chaps.map(([k,n])=>`<button data-chap="${k}">${n}</button>`).join('')}</div>`}</div>
+  <div class="wrap"><div class="detail"><div class="left"><div class="hero ${p.face?'':'nofc'}">${p.face?`<div class="pt"><img src="${p.face}" alt=""></div>`:mon(p.kamon,p.house||p.n,'mon huge')}<div class="vname">${esc(p.n)}<small>${esc(p.kana)}</small></div></div></div>
+  <div class="right">${hasGame(p)?`<div class="tabs"><button data-tab="person" class="${game?'':'on'}">人物</button><button data-tab="game" class="${game?'on':''}">ゲーム</button></div>`:''}
+  ${game?gameBody(p):person}</div></div></div>`;
+}
+
+/* ========== 家臣団 ========== */
+function vKashin(){
+  const h=D.houses.find(x=>x.key===S.khouse)||DATA.houses[0], y=S.kyear;
+  const all=R.filter(p=>p.h===h.key), alive=p=>!y||(p.b&&p.b<=y&&(!p.d||p.d>=y))||(!p.b&&!p.d);
+  const a=all.filter(alive);
+  const krow=(p,d)=>{
+    const q=p.id!=null?ID.get(p.id):null;
+    const inner=`${mon(p.crest||q?.kamon,p.n,'mon s')}<div class="info"><div class="one"><b style="font-size:15px">${esc(p.n)}</b> <span class="muted">${years(p)}</span></div><div class="muted one">${esc(p.rank)}</div></div>`;
+    const style=`min-height:46px;padding-left:${Math.min(d,4)*16}px`;
+    return q?`<a class="row" href="#b/${q.id}" style="${style}">${inner}</a>`:`<div class="row" style="${style}"><a href="#r/${p.i}" style="display:flex;gap:10px;align-items:center;flex:1;min-width:0">${inner}</a>${p.u?ext(esc(p.u),ICON_WIKI,'Wikipediaで開く'):''}</div>`;
+  };
+  const order=(x,z)=>h.ranks.indexOf(x.rank)-h.ranks.indexOf(z.rank)||(x.b||9999)-(z.b||9999);
+  let body='', over=false;
+  if(S.kv==='当主別'){
+    const lords=y?[h.lords.filter(l=>l.from==null||y>=l.from).at(-1)]:h.lords;
+    const kids={};a.forEach(p=>{const par=y&&p.lords.includes(lords[0]?.t)?lords[0].t:p.par;(kids[par]=kids[par]||[]).push(p)});
+    const seen=new Set(), walk=(p,d)=>seen.has(p.i)?'':(seen.add(p.i),krow(p,d)+(kids[p.t]||[]).sort(order).map(c=>walk(c,d+1)).join(''));
+    body=lords.map(l=>{
+      const c=(kids[l.t]||[]).sort(order);over=over||c.length>S.limit;
+      const nm=`${mon(h.crest,h.name,'mon s')}<b style="font-size:18px">${esc(l.n)}</b>`, st='display:flex;gap:8px;align-items:center';
+      return`<details class="box" open><summary>${l.id!=null&&ID.get(l.id)?`<a href="#b/${l.id}" style="${st}">${nm}</a>`:`<span style="${st}">${nm}</span>`}<span class="muted">当主</span></summary>${c.slice(0,S.limit).map(p=>walk(p,0)).join('')||'<div class="muted">家臣の記録がありません。</div>'}</details>`}).join('');
+  }else if(S.kv==='家全体'){
+    body=h.ranks.map(r=>{const g=a.filter(p=>p.rank===r).sort(order);over=over||g.length>S.limit;return g.length?`<h2>${esc(r)} <span class="muted">${g.length}人</span></h2><div class="list">${g.slice(0,S.limit).map(p=>krow(p,0)).join('')}</div>`:''}).join('');
+  }else if(S.kv==='家系'){
+    const by=new Map(all.map(p=>[nosp(p.n),p])), kid=new Map(), has=new Set();
+    const tie=(x,z)=>{if(x&&z&&x!==z){(kid.get(x)||kid.set(x,new Set).get(x)).add(z);has.add(z)}};
+    all.forEach(p=>{(p.father||[]).forEach(n=>tie(by.get(nosp(n)),p));(p.children||[]).forEach(n=>tie(p,by.get(nosp(n))))});
+    const seen=new Set(), walk=(p,d)=>seen.has(p.i)?'':(seen.add(p.i),krow(p,d)+[...(kid.get(p)||[])].map(c=>walk(c,d+1)).join(''));
+    const roots=all.filter(p=>kid.has(p)&&!has.has(p));over=roots.length>S.limit;
+    body=roots.slice(0,S.limit).map(p=>`<div class="box">${walk(p,0)}</div>`).join('')||'<p class="muted">血縁を特定できる人がいません。</p>';
+  }else{
+    body=`<div class="muted">身分の段ごとに、肖像のある人を生年順に並べます。</div>${h.ranks.map(r=>{const g=a.filter(p=>p.rank===r).sort(order).map(p=>ID.get(p.id)).filter(x=>x?.face);return g.length?`<div class="pyr"><h3>${esc(r)}</h3><div class="rel">${g.map(x=>`<a href="#b/${x.id}" style="width:56px"><div class="pt" style="height:66px;border-radius:8px"><img src="${x.face}" loading="lazy" alt=""></div><div class="muted one">${esc(x.n)}</div></a>`).join('')}</div></div>`:''}).join('')}`;
+  }
+  return `<div class="top"><div class="head"><a class="btn" href="#">‹ 図鑑</a><h1>家臣団</h1>${mon(h.crest,h.name,'mon s')}</div>
+  ${sel('khouse',h.key,D.houses.map(x=>[x.key,x.name]))}
+  <div class="seg">${['当主別','家全体','家系','陣形'].map(v=>`<button data-kv="${v}" class="${S.kv===v?'on':''}">${v}</button>`).join('')}</div>
+  <div class="seg">${[0,...h.years].map(v=>`<button data-kyear="${v}" class="${S.kyear===v?'on':''}">${v||'全期間'}</button>`).join('')}</div></div>
+  <div class="wrap"><div class="muted" style="margin:6px 0">${a.length}人</div>${body}${over?'<p style="text-align:center"><button data-more="1">さらに表示</button></p>':''}</div>`;
+}
+function vOutside(p){
+  return `<div class="top"><div class="head" style="margin:0"><a class="btn" href="#k">‹ 家臣団</a><h1 class="one" style="font-size:18px">${esc(p.n)}</h1>${p.u?ext(esc(p.u),ICON_WIKI,'Wikipediaで開く'):''}</div></div><div class="wrap"><p class="muted">図鑑の台帳に同じ名前がないため、家臣団の情報だけを表示します。</p><div class="box"><table class="kv">${[['生没年',years(p)],['身分区分',p.rank],['出身国',p.kuni],['主君',p.lords.join('、')]].map(r=>`<tr><th>${r[0]}</th><td>${esc(r[1]||'—')}</td></tr>`).join('')}</table></div></div>`;
+}
+
+const go=h=>{if(location.hash===h||(h==='#'&&!location.hash))render();else location.hash=h};
+
+let listY=0, listLimit=80, last='';
+function render(){
+  const h=decodeURIComponent(location.hash.slice(1)), [k,arg]=h.split('/'), app=$('#app');
+  if(last!==h){if(last===''){listY=scrollY;listLimit=S.limit}S.limit=h===''?listLimit:80;S.tab='person'}
+  const p=ID.get(+arg);
+  app.innerHTML=k==='b'&&p?vDetail(p):k==='k'?vKashin():k==='r'&&R[+arg]?vOutside(R[+arg]):k==='d'?vData():vList();
+  if(last!==h)scrollTo(0,h===''?listY:0);
+  if(k==='b'&&S.chap){toChap(S.chap);S.chap=null}
+  last=h;
+}
+function toChap(id){const e=document.getElementById(id);if(e)scrollTo(0,e.getBoundingClientRect().top+scrollY-$('.top').offsetHeight-4)}
+const redraw=()=>{const y=scrollY;render();scrollTo(0,y)};
+function autoMore(){
+  const m=$('[data-more]');if(!m||m.getBoundingClientRect().top>innerHeight+300)return;
+  S.limit+=80;
+  if($('#body'))$('#body').innerHTML=bodyHtml();else redraw();
+}
+addEventListener('scroll',autoMore,{passive:true});
+document.addEventListener('click',e=>{
+  const c=k=>e.target.closest(`[data-${k}]`);let x;
+  if(x=c('go'))return go(x.dataset.go);
+  if(x=c('chap'))return toChap(x.dataset.chap);
+  if(x=c('jump')){
+    const a=filtered(), i=a.findIndex(p=>(p.kana||'ん').localeCompare(x.dataset.jump,'ja')>=0);if(i<0)return;
+    S.limit=Math.max(80,i+40);$('#body').innerHTML=bodyHtml();
+    const r=document.querySelectorAll('.list .row')[i];if(r)scrollTo(0,r.getBoundingClientRect().top+scrollY-$('.top').offsetHeight);return;
+  }
+  if(x=c('tab'))S.tab=x.dataset.tab;
+  else if(x=c('flag')){S.flag=x.dataset.flag;S.limit=80}
+  else if(c('more'))S.limit+=80;
+  else if(x=c('fav')){const id=+x.dataset.fav,f=store.get('fav');store.set('fav',f.includes(id)?f.filter(i=>i!==id):[...f,id])}
+  else if(x=c('kv')){S.kv=x.dataset.kv;S.limit=80}
+  else if(x=c('kyear'))S.kyear=+x.dataset.kyear;
+  else if(c('remove'))return void removeData();
+  else return;
+  redraw();
+});
+document.addEventListener('change',e=>{if(e.target.dataset.import){const f=e.target.files[0];if(f)importFile(f);return}const k=e.target.dataset.s;if(!k)return;S[k]=e.target.value;S.limit=80;redraw()});
+document.addEventListener('input',e=>{if(e.target.id==='q'){S.q=e.target.value;S.limit=80;$('#body').innerHTML=bodyHtml()}});
+addEventListener('hashchange',render);
+idb('readonly',st=>st.get('bundle')).catch(()=>null).then(z=>{init(z||null);render()});
+
+</script>
+</body>
+</html>

@@ -13,7 +13,7 @@
  *   上げても、切り替わる前の1回は旧 Service Worker が古い app.js を返し得るので、
  *   HTML 側も古い app.js で壊れない形にしておく（index.html の #nearby-panel の max-height）。
  */
-const VERSION = 'v60';  // 版ごとに何を変えたかは git log -p sw.js で追う（v6〜v25 の一覧はここに書いていた）
+const VERSION = 'v61';  // 版ごとに何を変えたかは git log -p sw.js で追う（v6〜v25 の一覧はここに書いていた）
 const STATIC_CACHE  = `static-${VERSION}`;
 const RUNTIME_CACHE = `runtime-${VERSION}`;
 
@@ -59,7 +59,7 @@ self.addEventListener('fetch', (event) => {
     // HTML（ページ遷移）: ネットワーク優先、失敗時はキャッシュからオフライン表示
     if (request.mode === 'navigate') {
         /* './index.html' に入れてよいのは地図のページ（/ と /index.html）だけ。
-           メニューの家臣団は retainers/index.html を iframe で開き、それもナビゲーションとして
+           メニューの武将図鑑は zukan/index.html を iframe で開き、それもナビゲーションとして
            ここへ来る。区別しないと地図の index.html が家臣団のページで上書きされ、
            オフラインで地図を開くと家臣団が出る。地図以外のページは自分の URL で保存し、
            オフライン時も自分の保存分だけを返す（地図の index.html を代わりに返さない）。 */

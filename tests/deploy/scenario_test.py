@@ -130,18 +130,18 @@ def scenario_remains_help(page, base):
 
 
 def scenario_retainers(page, base):
-    """メニューの家臣団（retainers/ を iframe で開く。app.js の RETAINERS_URL）を開き、家紋の画像が表示できるか。"""
+    """メニューの武将図鑑（zukan/ を iframe で開く。app.js の RETAINERS_URL）を開き、家紋の画像が表示できるか。"""
     page.evaluate('openRetainersView()')
     frame = None
     for _ in range(100):
-        frame = next((f for f in page.frames if '/retainers/' in f.url), None)
+        frame = next((f for f in page.frames if '/zukan/' in f.url), None)
         if frame:
             break
         page.wait_for_timeout(100)
     if not frame:
-        return ['家臣団の iframe が開かない']
+        return ['武将図鑑の iframe が開かない']
     frame.wait_for_load_state('load', timeout=30_000)
-    return wait_images(frame, 'img', '家臣団の画像')
+    return wait_images(frame, 'img', '武将図鑑の画像')
 
 
 def scenario_sheet_nearby_search(page, base):
@@ -371,7 +371,7 @@ SCENARIOS = [
     ('店のシートから周辺検索', scenario_sheet_nearby_search),
     ('Plus Code の解析', scenario_plus_code),
     ('遺構の見かた', scenario_remains_help),
-    ('家臣団', scenario_retainers),
+    ('武将図鑑', scenario_retainers),
     ('Service Worker のプリキャッシュ', scenario_service_worker_precache),
     ('ホーム画面のアイコン', scenario_manifest_icons),
     ('押したときの振り分け', scenario_actions),
