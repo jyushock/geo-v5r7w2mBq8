@@ -7,6 +7,7 @@
 <style>
 :root{color-scheme:light;--bg:#f6f5f1;--p1:#ffffff;--p2:#efede6;--line:#dbd7cb;--ink:#22212a;--sub:#6b6875;--gold:#d8b25f;--goldt:#8a6410;
 --c0:#4f9ddb;--c1:#e0654c;--c2:#63bd82;--c3:#d8b25f;
+--mincho:"Yu Mincho","YuMincho","Hiragino Mincho ProN","Noto Serif CJK JP","Noto Serif JP",serif;
 --head:"Hiragino Sans","Noto Sans JP","Yu Gothic UI","Meiryo",sans-serif}
 *{box-sizing:border-box}
 html,body{margin:0}
@@ -67,17 +68,21 @@ details summary{cursor:pointer;min-height:32px;display:flex;justify-content:spac
 .ico{display:inline-flex;align-items:center;justify-content:center;flex:none;width:36px;height:36px;border-radius:50%;background:#fff;border:1px solid var(--line)}
 .ico svg{width:22px;height:22px;margin:0}
 /* 詳細 */
-.hero{position:relative;height:min(58vh,480px);min-height:280px;margin:0 -10px}
+/* 肖像の枠は絵と同じ 4:5 にし、上の名前の帯と下の操作帯の間に収まる大きさにする */
+.hero{position:relative;width:min(100%,480px,calc((100vh - 130px)*.8));width:min(100%,480px,calc((100dvh - 130px - env(safe-area-inset-bottom))*.8));aspect-ratio:4/5;margin:0 auto;container-type:inline-size}
 .hero>.pt{position:absolute;inset:0}
 /* 肖像は枠に合わせて切って出すので、タップで全体を出す */
 .hero[data-zoom]{cursor:zoom-in}
-.hero>.mon.hmon{position:absolute;left:10px;top:10px;z-index:1;width:64px;height:64px;box-shadow:0 1px 6px rgba(0,0,0,.35)}
 .zoom{position:fixed;inset:0;z-index:50;background:rgba(0,0,0,.92);padding:8px;cursor:zoom-out}
 .zoom img{display:block;width:100%;height:100%;object-fit:contain}
-.hero::after{content:"";position:absolute;inset:0;background:linear-gradient(transparent 55%,var(--bg));pointer-events:none}
-.vname{color:#fff;position:absolute;right:10px;top:12px;writing-mode:vertical-rl;font:700 30px var(--head);letter-spacing:.14em;z-index:2;text-shadow:0 0 8px #000,0 0 3px #000}
-.vname small{font-size:12px;letter-spacing:.2em;margin-left:4px}
-.hero.nofc .vname{color:var(--ink);text-shadow:none}
+.hero::after{content:"";position:absolute;inset:0;background:linear-gradient(transparent 62%,rgba(12,8,3,.82));pointer-events:none}
+/* 名前と家紋は下端に横書きの明朝で置く。大きさは枠の幅に合わせる */
+.vname{position:absolute;left:4cqw;right:4cqw;bottom:3.4cqw;z-index:2;display:flex;align-items:flex-end;justify-content:space-between;gap:8px;color:#fbf5e4;font:700 min(29px,8.2cqw)/1.2 var(--mincho);letter-spacing:.12em;white-space:nowrap}
+.vname small{display:block;font:400 min(11px,3.2cqw) var(--mincho);letter-spacing:.28em;opacity:.85}
+/* 家紋は紋の形だけを抜いて色を付ける（paintCrests） */
+.crest{display:block;flex:none;visibility:hidden;-webkit-mask:center/contain no-repeat;mask:center/contain no-repeat}
+.vname .crest{width:min(52px,15cqw);aspect-ratio:1;background:#e6cc8a}
+.crest.huge{position:absolute;left:22%;top:42%;width:56%;aspect-ratio:1;transform:translateY(-50%);background:#1d1912}
 .arrow{min-width:36px;padding:0 10px;justify-content:center}.arrow.off{opacity:.3}
 .apt{display:grid;grid-template-columns:repeat(5,1fr);gap:4px}
 .apt div{background:var(--p2);border-radius:8px;text-align:center;font-size:11px;padding:3px 0}
@@ -135,7 +140,6 @@ svg.radar{max-width:240px}
   .list{display:grid;grid-template-columns:1fr 1fr;column-gap:18px}
   .detail{display:grid;grid-template-columns:400px minmax(0,1fr);gap:22px;align-items:start}
   .detail>.left{position:sticky;top:56px}
-  .hero{margin:8px 0;height:calc(100vh - 80px);max-height:600px;border-radius:14px;overflow:hidden}
 }
 .pic{width:17px!important;height:17px!important;margin:0!important;flex:none;fill:none!important;color:inherit}
 .wk{display:inline-flex;align-items:center;justify-content:center;flex:none;filter:drop-shadow(0 1px 2px rgba(0,0,0,.35))}
@@ -179,8 +183,7 @@ body.deco .mon{border:2px solid transparent;background:linear-gradient(#fff,#fff
 body.deco .mon.huge{border:0}
 body.deco .row{border-bottom:1px solid var(--line)}
 body.deco .val{color:var(--goldt)}
-body.deco .hero{margin:8px 0;border:5px solid transparent;border-image:linear-gradient(135deg,#8a6410,#f6e3a1 25%,#b98d2e 50%,#fbeeb8 75%,#8a6410) 5;box-shadow:0 4px 14px rgba(50,30,0,.3)}
-body.deco .hero::after{background:linear-gradient(transparent 70%,rgba(0,0,0,.28))}
+body.deco .hero{margin:8px auto;border:5px solid transparent;border-image:linear-gradient(135deg,#8a6410,#f6e3a1 25%,#b98d2e 50%,#fbeeb8 75%,#8a6410) 5;box-shadow:0 4px 14px rgba(50,30,0,.3)}
 body.deco .tabs{gap:8px}
 body.deco .tabs button{min-height:44px;font-size:15px;letter-spacing:.2em}
 body.deco .seg{gap:4px;padding:2px 0 3px}
@@ -367,6 +370,35 @@ const sel=(k,cur,opts)=>`<select data-s="${k}">${opts.map(([v,n])=>`<option valu
 
 /* 一覧の画像は家紋だけ。詳細は肖像を優先し、無ければ家紋 */
 const mon=(src,name,cls='mon')=>src?`<span class="${cls}"><img src="${src}" loading="lazy" alt=""></span>`:`<span class="${cls}"><i>${esc(String(name).slice(0,1))}</i></span>`;
+const crest=(src,cls='')=>`<i class="crest ${cls}" data-crest="${src}"></i>`;
+/* 家紋の元画像は地の色（黒地・白地・透明）がまちまちなので、紋の形を不透明度にした画像を作る */
+const CREST_MASKS=new Map();
+const crestMask=src=>CREST_MASKS.get(src)||CREST_MASKS.set(src,new Promise((ok,ng)=>{
+  const img=new Image();
+  img.onerror=ng;
+  img.onload=()=>{try{
+    const c=document.createElement('canvas'), w=c.width=img.naturalWidth, h=c.height=img.naturalHeight, g=c.getContext('2d');
+    g.drawImage(img,0,0);
+    const data=g.getImageData(0,0,w,h), d=data.data, lum=i=>.299*d[i]+.587*d[i+1]+.114*d[i+2];
+    const solid=d[3]>128;
+    let dark;
+    if(solid)dark=(d[0]+d[1]+d[2])/3<128;   // 地が塗ってある：地と反対の明るさの所が紋
+    else{                                   // 透明の地：紋が暗い色か明るい色かを平均で見る
+      let sum=0,n=0;
+      for(let i=0;i<d.length;i+=4){sum+=lum(i)*d[i+3]/255;if(d[i+3]>128)n++}
+      dark=sum/Math.max(n,1)<128;
+    }
+    for(let i=0;i<d.length;i+=4){
+      const l=lum(i), ink=(solid?dark:!dark)?l:255-l;
+      d[i+3]=d[i+3]*ink/255;d[i]=d[i+1]=d[i+2]=0;
+    }
+    g.putImageData(data,0,0);ok(c.toDataURL());
+  }catch(e){ng(e)}};
+  img.src=src;
+})).get(src);
+const paintCrests=()=>document.querySelectorAll('[data-crest]').forEach(el=>crestMask(el.dataset.crest).then(
+  u=>{el.style.webkitMaskImage=el.style.maskImage=`url(${u})`;el.style.visibility='visible'},
+  ()=>{}));
 const years=p=>p.b||p.d?(p.b||'?')+'–'+(p.d||'?'):'生没年不明';
 
 /* 絵の部品。文字の矢印や記号の代わりに使う */
@@ -554,7 +586,7 @@ function vDetail(p){
   ${g.pl?.length?`<section id="more"><h2>ゆかりの地</h2>${places(g.pl).map(l=>`<div class="box" style="display:flex;gap:8px;align-items:center"><details style="flex:1;min-width:0"><summary style="justify-content:flex-start">${placeBadge(l[0])}<span>${esc(l[1])}<span class="muted">　${esc(pref(l[2]))}</span></span></summary><div>${esc(l[3])}</div><div class="muted">${esc(l[2])}</div></details>${ext('https://www.google.com/maps/search/?api=1&query='+encodeURIComponent(l[1]+' '+l[2]),ICON_MAP,'Googleマップで開く')}</div>`).join('')}</section>`:''}
   ${g.read?.length?`<section id="read"><h2>読み物</h2>${g.read.map(([t,items])=>`<details class="box read"><summary><b>${esc(t)}</b></summary>${items.map(([k,a,b])=>k==='h'?`<h3>${a}</h3>`:k==='q'?`<blockquote><p>${a}</p><cite>${b}</cite></blockquote>`:`<p>${a}</p>`).join('')}</details>`).join('')}</section>`:''}`;
   return `<div class="top"><div class="head${game?'':' jump'}" style="margin:0"><h1 class="one" style="font-size:17px;letter-spacing:0">${esc(p.n)}</h1>${game?'':`<div class="chaps">${chaps.map(([k,n])=>`<button data-chap="${k}">${n}</button>`).join('')}</div>`}${p.u?wiki(p.u):''}</div></div>
-  <div class="wrap"><div class="detail"><div class="left"><div class="hero ${p.face?'':'nofc'}"${p.face?' data-zoom="1"':''}>${p.face?`<div class="pt"><img src="${p.face}" alt=""></div>${p.kamon?mon(p.kamon,p.house||p.n,'mon hmon'):''}`:mon(p.kamon,p.house||p.n,'mon huge')}<div class="vname">${esc(p.n)}<small>${esc(p.kana)}</small></div></div></div>
+  <div class="wrap"><div class="detail"><div class="left"><div class="hero ${p.face?'':'nofc'}"${p.face?' data-zoom="1"':''}>${p.face?`<div class="pt"><img src="${p.face}" alt=""></div>`:p.kamon?crest(p.kamon,'huge'):mon(p.kamon,p.house||p.n,'mon huge')}<div class="vname"><div><small>${esc(p.kana)}</small>${esc(p.n)}</div>${p.face&&p.kamon?crest(p.kamon):''}</div></div></div>
   <div class="right">${hasGame(p)?`<div class="tabs"><button data-tab="person" class="${game?'':'on'}">${PIC.person}人物</button><button data-tab="game" class="${game?'on':''}">${PIC.game}ゲーム</button></div>`:''}
   ${game?gameBody(p):person}</div></div></div>
   <div class="dock"><button data-fav="${p.id}" class="round arrow ${fav?'on':''}" title="お気に入り" aria-label="お気に入り" aria-pressed="${fav}">${PIC.star}</button><button class="grow" data-back="1" title="戻る：${esc(backTo)}">${PIC.back}<span class="back-name">${esc(backTo)}</span></button>${backTo==='一覧'?'':`<a class="btn" href="#" data-home="1">${PIC.list}一覧</a>`}${nav(prev,PIC.prev,'前の武将')}${nav(next,PIC.next,'次の武将')}</div>`;
@@ -633,6 +665,7 @@ function render(){
   const p=ID.get(+arg);
   app.innerHTML=k==='b'&&p?vDetail(p):k==='k'?vKashin():k==='r'&&R[+arg]?vOutside(R[+arg]):k==='d'?vData():k==='h'?vHelp():vList();
   if(last!==h)scrollTo(0,back??(h===''?listY:0));
+  paintCrests();
   if(k==='b'&&S.chap){toChap(S.chap);S.chap=null}
   last=h;
 }
