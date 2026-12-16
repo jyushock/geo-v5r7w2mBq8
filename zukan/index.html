@@ -445,7 +445,7 @@ function gameBody(p){
   ${skills(p).length?`<div class="box rel">${skills(p).map(n=>`<span class="chip">${esc(n)}</span>`).join('')}</div>`:''}
   ${apt.length?`<h3>兵科の適性</h3><div class="box"><div class="apt">${apt.map(([k,v])=>`<div>${k}<b>${esc(v)}</b></div>`).join('')}</div></div>`:''}
   ${hist.length?`<h3>作品ごとの能力値（${hist.length}作品）</h3><div class="box"><table><tr><th>作品</th>${AB.map(x=>`<th>${x}</th>`).join('')}</tr>${hist.map(h=>`<tr><td>${esc(h.t.name)}</td>${h.v.map((v,i)=>`<td>${v??'—'}${v==null?'':bar(v,i)}</td>`).join('')}</tr>`).join('')}</table></div>`:''}
-  ${p.v?`<h3>作品別の詳細データ</h3>${[...D.titles].reverse().map(t=>workCard(p,t)).join('')}`:''}
+  ${p.v?`<h3>作品別の詳細データ</h3>${D.titles.map(t=>workCard(p,t)).join('')}`:''}
   ${p.tk?`<details class="box"><summary>太閤立志伝Vの人物像と技能</summary><table class="kv">${D.taikou.pf.map((n,i)=>`<tr><th>${n}</th><td>${esc(p.tk.pf[i])}</td></tr>`).join('')}</table><div>${D.taikou.sk.map((n,i)=>p.tk.sk[i]?`<span class="tag">${n} ${'★'.repeat(p.tk.sk[i])}</span> `:'').join('')}</div></details>`:''}`;
 }
 /* ========== 詳細 ========== */
