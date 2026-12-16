@@ -189,11 +189,12 @@ body.deco .seg :is(button,.btn){border-width:7px;padding:0 1px;gap:3px;font-size
 .chaps{display:flex;gap:2px;flex:none}
 .chaps button{min-height:38px;padding:0 5px;font-size:13px}
 body.deco .chaps button{border-width:7px;padding:0}
-/* 名前の後の余った幅は、1文字の「縁」「地」に配る */
+/* 名前の後の余った幅で、章ボタンを等幅にそろえる。文字が入りきらない「読み物」だけ少し広くなる */
 .head.jump{gap:4px}
-.head.jump h1{flex:0 1 auto}
-.head.jump .chaps{flex:1 0 auto;justify-content:flex-end}
-.chaps button:is([data-chap="rel"],[data-chap="more"]){flex:1 0 auto;max-width:48px}
+.head.jump h1{flex:0 0 auto}
+.head.jump .chaps{flex:1 1 0;min-width:0;justify-content:flex-end}
+.head.jump .chaps button{flex:1 1 0;max-width:72px;padding:0}
+body.deco .head.jump .chaps button{border-width:7px 5px}
 .head.jump .wk{margin-left:auto}
 
 /* リンクの有無。押すと移れる札は色の面＋太い縁＋右上の矢印、移れない札は点線で平らにする */
