@@ -329,6 +329,15 @@ const T=s=>D.titles.find(t=>t.slug===s);
 const val=(p,s,l)=>{const r=p.v&&p.v[s];if(!r)return null;const i=T(s).labels.indexOf(l);return i<0?null:r[i]};
 function stOf(p,s){if(!p.v||!p.v[s])return null;const g=(...l)=>{for(const x of l){const v=val(p,s,x);if(v!=null)return v}return null};return[g('統率','采配'),g('武勇','戦闘','戦才'),g('知略','智謀','智才'),g('政務','政治','政才','内政')].map(v=>v==null?null:Math.round(v*T(s).scale))}
 const pref=c=>(String(c).match(/^(北海道|東京都|京都府|大阪府|.{2,3}県)/)||['その他'])[0];
+/* ゆかりの地の種別は80通りを超えるので系統にまとめ、城を先頭にこの順で並べる。「寺・墓所」のような併記は先の語で決める */
+const PLACE_KINDS=[['shiro',/城|館|陣屋|屋敷|本陣/],['ikusa',/古戦場/],['ato',/史跡|跡|伝承|生誕|出生|誕生|最期|蟄居|発祥|上陸|刑場|本貫|門|庭園|茶室/],
+  ['tera',/寺|堂|血天井/],['yashiro',/神社|祠/],['haka',/墓|廟|塚|供養/],['hi',/像|碑|塔/],['kura',/博物館|美術館|資料|史料|展示|観光|劇場/],['chi',/./]];
+const placeKind=t=>{const h=String(t).split('・')[0];
+  if(/旅館/.test(h))return 8;
+  if(PLACE_KINDS[7][1].test(h))return 7;            // 美術館・資料館の「館」を城に数えない
+  if(PLACE_KINDS[5][1].test(h))return 5;            // 供養塔・首塚は墓
+  const i=PLACE_KINDS.findIndex(k=>k[1].test(h));return i<0?8:i};
+const places=list=>[...list].sort((a,b)=>placeKind(a[0])-placeKind(b[0])||a[0].localeCompare(b[0],'ja'));
 const sel=(k,cur,opts)=>`<select data-s="${k}">${opts.map(([v,n])=>`<option value="${esc(v)}"${String(v)===String(cur)?' selected':''}>${esc(n)}</option>`).join('')}</select>`;
 
 /* 一覧の画像は家紋だけ。詳細は肖像を優先し、無ければ家紋 */
@@ -522,7 +531,7 @@ function vDetail(p){
   <h2>基本データ</h2><div class="box"><table class="kv">${base.map(r=>`<tr><th>${esc(r[0])}</th><td>${esc(r[1])}</td></tr>`).join('')}</table></div></section>
   ${events.length?`<section id="life"><h2>年表と合戦</h2><div class="box tlbox"><div class="tl">${events.map(e=>`<div><b>${esc(e.y)}${age(e.y)}</b>${e.h}</div>`).join('')}</div></div></section>`:''}
   ${rel||ft?`<section id="rel">${rel}${ft}</section>`:''}
-  ${g.pl?.length?`<section id="more"><h2>ゆかりの地</h2>${g.pl.map(l=>`<div class="box" style="display:flex;gap:8px;align-items:center"><details style="flex:1;min-width:0"><summary style="justify-content:flex-start"><span class="tag">${esc(l[0])}</span><span>${esc(l[1])}<span class="muted">　${esc(pref(l[2]))}</span></span></summary><div>${esc(l[3])}</div><div class="muted">${esc(l[2])}</div></details>${ext('https://www.google.com/maps/search/?api=1&query='+encodeURIComponent(l[1]+' '+l[2]),ICON_MAP,'Googleマップで開く')}</div>`).join('')}</section>`:''}
+  ${g.pl?.length?`<section id="more"><h2>ゆかりの地</h2>${places(g.pl).map(l=>`<div class="box" style="display:flex;gap:8px;align-items:center"><details style="flex:1;min-width:0"><summary style="justify-content:flex-start"><span class="tag">${esc(l[0])}</span><span>${esc(l[1])}<span class="muted">　${esc(pref(l[2]))}</span></span></summary><div>${esc(l[3])}</div><div class="muted">${esc(l[2])}</div></details>${ext('https://www.google.com/maps/search/?api=1&query='+encodeURIComponent(l[1]+' '+l[2]),ICON_MAP,'Googleマップで開く')}</div>`).join('')}</section>`:''}
   ${g.read?.length?`<section id="read"><h2>読み物</h2>${g.read.map(([t,items])=>`<details class="box read"><summary><b>${esc(t)}</b></summary>${items.map(([k,a,b])=>k==='h'?`<h3>${a}</h3>`:k==='q'?`<blockquote><p>${a}</p><cite>${b}</cite></blockquote>`:`<p>${a}</p>`).join('')}</details>`).join('')}</section>`:''}`;
   return `<div class="top"><div class="head" style="margin:0"><h1 class="one" style="font-size:17px;letter-spacing:0">${esc(p.n)}</h1>${p.u?wiki(p.u):''}<button data-fav="${p.id}" class="round arrow ${fav?'on':''}" title="お気に入り" aria-label="お気に入り" aria-pressed="${fav}">${PIC.star}</button></div>
   ${game?'':`<div class="seg">${chaps.map(([k,n])=>`<button data-chap="${k}">${PIC[k]}${n}</button>`).join('')}</div>`}</div>
