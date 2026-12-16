@@ -301,7 +301,7 @@ async function removeData(){
 const picker=label=>`<label class="btn" style="cursor:pointer">${label}<input type="file" accept=".json,application/json" data-import="1" hidden></label>`;
 function vData(){
   const now=currentLook();
-  return `<div class="top"><div class="head" style="margin:0"><a class="btn" href="#">${PIC.prev}図鑑</a><h1>設定</h1></div></div><div class="wrap"><h2>装飾</h2><div class="looks">${
+  return `<div class="top"><div class="head" style="margin:0"><a class="btn" href="#" data-up="">${PIC.prev}図鑑</a><h1>設定</h1></div></div><div class="wrap"><h2>装飾</h2><div class="looks">${
     Object.entries(LOOKS).map(([k,l])=>`<button data-look="${k}" class="${k===now?'on':''}" aria-pressed="${k===now}" style='--sample:${LOOK_FRAMES[k][0].replace(/'/g,'%27')};--sample-ink:${l[6]}'>${l[0]}</button>`).join('')
   }</div><h2>データ</h2><div class="box">${
     Z?`<p>読み込み済みです（${esc(Z.made)} 作成、${Z.busho.length.toLocaleString()}人）。</p>${picker('入れ替える')} <button data-remove="1">削除</button>`
@@ -334,7 +334,7 @@ const HELP=[
     '装飾は設定で選べます。選んだ装飾は、この端末に覚えます。']],
 ];
 function vHelp(){
-  return `<div class="top"><div class="head" style="margin:0"><a class="btn" href="#">${PIC.prev}図鑑</a><h1>ヘルプ</h1></div></div><div class="wrap">${
+  return `<div class="top"><div class="head" style="margin:0"><a class="btn" href="#" data-up="">${PIC.prev}図鑑</a><h1>ヘルプ</h1></div></div><div class="wrap">${
     HELP.map(([t,lines,extra])=>`<h2>${t}</h2><div class="box">${lines.map(l=>`<p>${l}</p>`).join('')}${extra||''}</div>`).join('')}</div>`;
 }
 const total=p=>p.st?p.st.reduce((a,b)=>a+(+b||0),0):0;
@@ -626,14 +626,14 @@ function vKashin(){
   }else{
     body=`${h.ranks.map(r=>{const g=a.filter(p=>p.rank===r).sort(order).map(p=>ID.get(p.id)).filter(x=>x?.face);return g.length?`<div class="pyr"><h3>${esc(r)}</h3><div class="rel">${g.map(x=>`<a href="#b/${x.id}" style="width:56px"><div class="pt" style="height:66px;border-radius:8px"><img src="${x.face}" loading="lazy" alt=""></div><div class="muted one">${esc(x.n)}</div></a>`).join('')}</div></div>`:''}).join('')}`;
   }
-  return `<div class="top"><div class="head"><a class="btn" href="#">${PIC.prev}図鑑</a><h1>家臣団</h1>${mon(h.crest,h.name,'mon s')}</div>
+  return `<div class="top"><div class="head"><a class="btn" href="#" data-up="">${PIC.prev}図鑑</a><h1>家臣団</h1>${mon(h.crest,h.name,'mon s')}</div>
   ${sel('khouse',h.key,D.houses.map(x=>[x.key,x.name]))}
   <div class="seg">${['当主別','家全体','家系','陣形'].map(v=>`<button data-kv="${v}" class="${S.kv===v?'on':''}">${v}</button>`).join('')}</div>
   <div class="seg">${[0,...h.years].map(v=>`<button data-kyear="${v}" class="${S.kyear===v?'on':''}">${v||'全期間'}</button>`).join('')}</div></div>
   <div class="wrap"><div class="muted" style="margin:6px 0">${a.length}人</div>${body}${over?'<p style="text-align:center"><button data-more="1">さらに表示</button></p>':''}</div>`;
 }
 function vOutside(p){
-  return `<div class="top"><div class="head" style="margin:0"><a class="btn" href="#k">${PIC.prev}家臣団</a><h1 class="one" style="font-size:18px">${esc(p.n)}</h1>${p.u?wiki(p.u):''}</div></div><div class="wrap"><div class="box"><table class="kv">${[['生没年',years(p)],['身分区分',p.rank],['出身国',p.kuni],['主君',p.lords.join('、')]].map(r=>`<tr><th>${r[0]}</th><td>${esc(r[1]||'—')}</td></tr>`).join('')}</table></div></div>`;
+  return `<div class="top"><div class="head" style="margin:0"><a class="btn" href="#k" data-up="k">${PIC.prev}家臣団</a><h1 class="one" style="font-size:18px">${esc(p.n)}</h1>${p.u?wiki(p.u):''}</div></div><div class="wrap"><div class="box"><table class="kv">${[['生没年',years(p)],['身分区分',p.rank],['出身国',p.kuni],['主君',p.lords.join('、')]].map(r=>`<tr><th>${r[0]}</th><td>${esc(r[1]||'—')}</td></tr>`).join('')}</table></div></div>`;
 }
 
 const go=h=>{if(location.hash===h||(h==='#'&&!location.hash))render();else location.hash=h};
@@ -653,19 +653,42 @@ function track(h){
   }
   const moved=z!==pos;pos=z;
   const y=moved?trail[pos]?.y:null;
-  trail[pos]={h,y:y||0};
+  if(trail[pos]?.h===h)trail[pos].y=y||0;else trail[pos]={h,y:y||0};
   return y??null;
 }
 const goBack=()=>pos>0&&trail[pos-1]?history.back():go('#');
 
+/* 描き直すと開いた項目や枠内の送り位置が消えるので、履歴の画面ごとに覚えて戻す。
+   開閉は見出しの文字で対応させる（同じ見出しは出てくる順） */
+function folds(){
+  const n=new Map();
+  return[...document.querySelectorAll('#app details')].map(d=>{const t=d.querySelector('summary').textContent,i=n.get(t)||0;n.set(t,i+1);return[t+'|'+i,d]});
+}
+const scrollers=()=>['.tlbox','.tw','.seg'].flatMap(s=>[...document.querySelectorAll('#app '+s)].map((el,i)=>[s+i,el]));
+function keep(v){
+  v.tab=S.tab;v.limit=S.limit;v.open=v.open||{};v.sc=v.sc||{};
+  folds().forEach(([k,d])=>v.open[k]=d.open);
+  scrollers().forEach(([k,el])=>v.sc[k]=[el.scrollLeft,el.scrollTop]);
+}
+function restore(v){
+  folds().forEach(([k,d])=>{if(v.open&&k in v.open)d.open=v.open[k]});
+  scrollers().forEach(([k,el])=>{const s=v.sc?.[k];if(s){el.scrollLeft=s[0];el.scrollTop=s[1]}});
+}
+
 let listY=0, listLimit=80, last='';
 function render(){
   const h=decodeURIComponent(location.hash.slice(1)), [k,arg]=h.split('/'), app=$('#app');
-  const back=h!==last||!trail[pos]?track(h):null;
-  if(last!==h){if(last===''){listY=scrollY;listLimit=S.limit}S.limit=h===''?listLimit:80;S.tab='person'}
+  const moved=h!==last||history.state?.z!==pos||!trail[pos];
+  if(trail[pos])keep(trail[pos]);          // いま出ている画面の状態を覚える
+  const back=moved?track(h):null, v=trail[pos];
+  if(moved){
+    if(last===''){listY=scrollY;listLimit=S.limit}
+    S.tab=v.tab||'person';S.limit=v.limit||(h===''?listLimit:80);
+  }
   const p=ID.get(+arg);
   app.innerHTML=k==='b'&&p?vDetail(p):k==='k'?vKashin():k==='r'&&R[+arg]?vOutside(R[+arg]):k==='d'?vData():k==='h'?vHelp():vList();
-  if(last!==h)scrollTo(0,back??(h===''?listY:0));
+  restore(v);
+  if(moved)scrollTo(0,back??(h===''?listY:0));
   paintCrests();
   if(k==='b'&&S.chap){toChap(S.chap);S.chap=null}
   last=h;
@@ -685,6 +708,8 @@ document.addEventListener('click',e=>{
   if(x=c('go'))return go(x.dataset.go);
   if(x=c('chap'))return toChap(x.dataset.chap);
   if(c('back'))return goBack();
+  /* 見出しの「‹」は、直前がその画面なら戻る操作にして、そのときの状態を戻す */
+  if(x=c('up')){if(pos>0&&trail[pos-1]?.h===x.dataset.up){e.preventDefault();history.back()}return}
   if(x=c('jump')){
     const a=filtered(), i=a.findIndex(p=>(p.kana||'ん').localeCompare(x.dataset.jump,'ja')>=0);if(i<0)return;
     S.limit=Math.max(80,i+40);$('#body').innerHTML=bodyHtml();
