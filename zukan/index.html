@@ -444,7 +444,9 @@ function radar(s){
 }
 const ABILITY=['統率','武勇','知略','政務','政治','戦闘','智謀','采配','政才','戦才','智才','内政','外政','知能','魅力','教養','野望','野心'];
 const bar=(v,i)=>`<span class="bar"><i style="width:${Math.min(+v||0,120)/1.2}%;background:var(--c${i??0})"></i></span>`;
-function workCard(p,t){
+/* 異説の姿（女性版の上杉謙信など）は、同じ作品の本人の後ろに並べる */
+const forms=(p,t)=>[{p,name:t.name},...(p.alt||[]).filter(a=>a.t===t.slug).map(a=>({p:{v:{[a.t]:a.v}},name:`${t.name}（${a.label}・${a.name}）`}))];
+function workCard(p,t,name){
   const r=p.v&&p.v[t.slug];if(!r)return '';
   const nums=[], items=[];
   t.labels.forEach((l,i)=>{
@@ -452,7 +454,7 @@ function workCard(p,t){
     if(ABILITY.includes(l)&&typeof v==='number')nums.push(`<div>${esc(l)}<b>${v}</b></div>`);
     else items.push(`<span class="tag">${esc(l)} ${esc(v)}</span>`);
   });
-  return `<div class="box work"><h4>${esc(t.name)}<small>${t.year}年</small></h4>${nums.length?`<div class="abl">${nums.join('')}</div>`:''}${items.length?`<div class="items">${items.join('')}</div>`:''}</div>`;
+  return `<div class="box work"><h4>${esc(name)}<small>${t.year}年</small></h4>${nums.length?`<div class="abl">${nums.join('')}</div>`:''}${items.length?`<div class="items">${items.join('')}</div>`:''}</div>`;
 }
 /* 図の右に、戦法・特性（新生）と兵科の適性（革新）を並べる */
 function summary(p){
@@ -466,10 +468,10 @@ function summary(p){
 }
 function gameBody(p){
   if(!hasGame(p))return '<p class="muted">この武将のゲームの情報はありません。</p>';
-  const hist=D.titles.map(t=>({t,v:stOf(p,t.slug)})).filter(x=>x.v&&x.v.some(v=>v!=null));
+  const hist=D.titles.flatMap(t=>forms(p,t).map(f=>({name:f.name,v:stOf(f.p,t.slug)}))).filter(x=>x.v&&x.v.some(v=>v!=null));
   return `${summary(p)}
-  ${hist.length?`<h3>作品ごとの能力値（${hist.length}作品）</h3><div class="box"><table><tr><th>作品</th>${AB.map(x=>`<th>${x}</th>`).join('')}</tr>${hist.map(h=>`<tr><td>${esc(h.t.name)}</td>${h.v.map((v,i)=>`<td>${v??'—'}${v==null?'':bar(v,i)}</td>`).join('')}</tr>`).join('')}</table></div>`:''}
-  ${p.v?`<h3>作品別の詳細データ</h3>${D.titles.map(t=>workCard(p,t)).join('')}`:''}
+  ${hist.length?`<h3>作品ごとの能力値（${D.titles.filter(t=>p.v?.[t.slug]).length}作品）</h3><div class="box"><table><tr><th>作品</th>${AB.map(x=>`<th>${x}</th>`).join('')}</tr>${hist.map(h=>`<tr><td>${esc(h.name)}</td>${h.v.map((v,i)=>`<td>${v??'—'}${v==null?'':bar(v,i)}</td>`).join('')}</tr>`).join('')}</table></div>`:''}
+  ${p.v?`<h3>作品別の詳細データ</h3>${D.titles.flatMap(t=>forms(p,t).map(f=>workCard(f.p,t,f.name))).join('')}`:''}
   ${p.tk?`<details class="box"><summary>太閤立志伝Vの人物像と技能</summary><table class="kv">${D.taikou.pf.map((n,i)=>`<tr><th>${n}</th><td>${esc(p.tk.pf[i])}</td></tr>`).join('')}</table><div>${D.taikou.sk.map((n,i)=>p.tk.sk[i]?`<span class="tag">${n} ${'★'.repeat(p.tk.sk[i])}</span> `:'').join('')}</div></details>`:''}`;
 }
 /* ========== 詳細 ========== */
@@ -516,7 +518,7 @@ function vDetail(p){
   const events=[...(g.tl||[]).map(t=>({y:t[0],h:esc(t[1])})),...(g.bt||[]).map(b=>({y:b[0],h:`<div class="bt"><b>${esc(b[1])}</b>　${esc(b[4])}<div class="muted">${esc(b[2])} 対 ${esc(b[3])}</div></div>`}))].sort((a,b)=>(parseInt(a.y)||0)-(parseInt(b.y)||0));
   const rel=relations(p), ft=tree(p), game=hasGame(p)&&S.tab==='game';
   const chaps=[['sum','基本'],events.length&&['life','年表'],(rel||ft)&&['rel','縁'],g.pl?.length&&['more','地'],g.read?.length&&['read','読み物']].filter(Boolean);
-  const person=`<section id="sum">${names.length>1?`<h2>名前の移り変わり</h2><div class="box rel" style="align-items:center">${names.map(n=>`<span class="chip">${esc(n)}</span>`).join('<span style="color:var(--goldt)">→</span>')}</div>`:p.alias?.length?`<h2>別の名前</h2><div class="box rel">${p.alias.map(n=>`<span class="chip">${esc(n)}</span>`).join('')}</div>`:''}
+  const person=`<section id="sum">${names.length>1?`<h2>名前の移り変わり</h2><div class="box rel" style="align-items:center">${names.map(n=>`<span class="chip">${esc(n)}</span>`).join('<span style="color:var(--goldt)">→</span>')}</div>`:p.alias?.length?`<h2>別名</h2><div class="box rel">${p.alias.map(n=>`<span class="chip">${esc(n)}</span>`).join('')}</div>`:''}
   <h2>基本データ</h2><div class="box"><table class="kv">${base.map(r=>`<tr><th>${esc(r[0])}</th><td>${esc(r[1])}</td></tr>`).join('')}</table></div></section>
   ${events.length?`<section id="life"><h2>年表と合戦</h2><div class="box tlbox"><div class="tl">${events.map(e=>`<div><b>${esc(e.y)}${age(e.y)}</b>${e.h}</div>`).join('')}</div></div></section>`:''}
   ${rel||ft?`<section id="rel">${rel}${ft}</section>`:''}
