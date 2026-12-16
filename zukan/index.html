@@ -71,6 +71,7 @@ details summary{cursor:pointer;min-height:32px;display:flex;justify-content:spac
 .hero>.pt{position:absolute;inset:0}
 /* 肖像は枠に合わせて切って出すので、タップで全体を出す */
 .hero[data-zoom]{cursor:zoom-in}
+.hero>.mon.hmon{position:absolute;left:10px;top:10px;z-index:1;width:64px;height:64px;box-shadow:0 1px 6px rgba(0,0,0,.35)}
 .zoom{position:fixed;inset:0;z-index:50;background:rgba(0,0,0,.92);padding:8px;cursor:zoom-out}
 .zoom img{display:block;width:100%;height:100%;object-fit:contain}
 .hero::after{content:"";position:absolute;inset:0;background:linear-gradient(transparent 55%,var(--bg));pointer-events:none}
@@ -330,7 +331,7 @@ function vDetail(p){
   ${g.read?.length?`<section id="read"><h2>読み物</h2><div class="muted" style="margin-bottom:6px">見出しを押すと本文が開きます。</div>${g.read.map(([t,items])=>`<details class="box read"><summary><b>${esc(t)}</b></summary>${items.map(([k,a,b])=>k==='h'?`<h3>${a}</h3>`:k==='q'?`<blockquote><p>${a}</p><cite>${b}</cite></blockquote>`:`<p>${a}</p>`).join('')}</details>`).join('')}</section>`:''}`;
   return `<div class="top"><div class="head" style="margin:0"><a class="btn" href="#">‹ 一覧</a><h1 class="one" style="font-size:17px;letter-spacing:0">${esc(p.n)}</h1>${nav(prev,'‹','前の武将')}${nav(next,'›','次の武将')}${p.u?ext(esc(p.u),ICON_WIKI,'Wikipediaで開く'):''}<button data-fav="${p.id}" class="arrow ${fav?'on':''}" title="お気に入り">★</button></div>
   ${game?'':`<div class="seg">${chaps.map(([k,n])=>`<button data-chap="${k}">${n}</button>`).join('')}</div>`}</div>
-  <div class="wrap"><div class="detail"><div class="left"><div class="hero ${p.face?'':'nofc'}"${p.face?' data-zoom="1"':''}>${p.face?`<div class="pt"><img src="${p.face}" alt=""></div>`:mon(p.kamon,p.house||p.n,'mon huge')}<div class="vname">${esc(p.n)}<small>${esc(p.kana)}</small></div></div></div>
+  <div class="wrap"><div class="detail"><div class="left"><div class="hero ${p.face?'':'nofc'}"${p.face?' data-zoom="1"':''}>${p.face?`<div class="pt"><img src="${p.face}" alt=""></div>${p.kamon?mon(p.kamon,p.house||p.n,'mon hmon'):''}`:mon(p.kamon,p.house||p.n,'mon huge')}<div class="vname">${esc(p.n)}<small>${esc(p.kana)}</small></div></div></div>
   <div class="right">${hasGame(p)?`<div class="tabs"><button data-tab="person" class="${game?'':'on'}">人物</button><button data-tab="game" class="${game?'on':''}">ゲーム</button></div>`:''}
   ${game?gameBody(p):person}</div></div></div>`;
 }
