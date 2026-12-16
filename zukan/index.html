@@ -89,7 +89,13 @@ svg.radar{max-width:240px}
 .radar .ra{fill:url(#rf);stroke:var(--goldt);stroke-width:2;stroke-linejoin:round}
 .radar .c0{stop-color:#f6d98a;stop-opacity:.9}.radar .c1{stop-color:var(--goldt);stop-opacity:.7}
 .radar .rd{fill:#fff3c4;stroke:var(--goldt);stroke-width:1.2}
-.radar .rl{font-size:11px;fill:var(--sub);letter-spacing:.15em}
+.summary{display:flex;gap:8px;align-items:center}
+.summary>svg.radar{flex:1.15 1 0;min-width:0;margin:0}
+.summary .side{flex:1 1 0;min-width:0;display:flex;flex-direction:column;gap:7px}
+.sk{display:flex;flex-wrap:wrap;gap:3px}.sk>small{flex:0 0 100%;font-size:11px;color:var(--sub);line-height:1.2}
+.sk .chip{padding:1px 7px;font-size:12.5px}
+.sk .apt{flex:1;gap:2px}.sk .apt div{font-size:10px;padding:1px 0;white-space:nowrap}.sk .apt b{font-size:15px}
+.radar .rl{font-size:12px;fill:var(--sub);letter-spacing:.15em}
 .radar .rv{font:700 20px "Yu Mincho","Hiragino Mincho ProN",serif;fill:var(--ink)}
 /* 年表（年の下に年齢） */
 .tl{border-left:2px solid var(--gold);margin-left:52px;padding-left:12px}
@@ -294,6 +300,8 @@ const HELP=[
     '右上の「W」でウィキペディアが開きます。氏名が同じで、生年か没年が1年差以内の記事がある人にだけ出ます。',
     '★を押すと、お気に入りに入ります。',
     '解説記事がない武将は、台帳の情報だけを表示します。']],
+  ['ゲーム',['ひし形は、能力がそろっている新しい作品の値です。',
+    '右の戦法と特性は『信長の野望・新生』、兵科の適性は『信長の野望・革新』の値です。']],
   ['下の操作帯',['左のボタンは、一つ前の画面へ戻ります。戻り先の名前が出ます。',
     '「一覧」は、人から人へ移ったあとに出ます。',
     '右の矢印は、一覧の並びで前の人・次の人へ移ります。']],
@@ -321,7 +329,6 @@ const store={get(k){try{return JSON.parse(localStorage.getItem('zukan.'+k))||[]}
 const T=s=>D.titles.find(t=>t.slug===s);
 const val=(p,s,l)=>{const r=p.v&&p.v[s];if(!r)return null;const i=T(s).labels.indexOf(l);return i<0?null:r[i]};
 function stOf(p,s){if(!p.v||!p.v[s])return null;const g=(...l)=>{for(const x of l){const v=val(p,s,x);if(v!=null)return v}return null};return[g('統率','采配'),g('武勇','戦闘','戦才'),g('知略','智謀','智才'),g('政務','政治','政才','内政')].map(v=>v==null?null:Math.round(v*T(s).scale))}
-const skills=p=>{const r=p.v&&p.v.shinsei;return r?r.slice(4).filter(x=>x&&x!=='-'):[]};
 const pref=c=>(String(c).match(/^(北海道|東京都|京都府|大阪府|.{2,3}県)/)||['その他'])[0];
 const sel=(k,cur,opts)=>`<select data-s="${k}">${opts.map(([v,n])=>`<option value="${esc(v)}"${String(v)===String(cur)?' selected':''}>${esc(n)}</option>`).join('')}</select>`;
 
@@ -434,7 +441,7 @@ function radar(s){
   const grid=[120,80,40].map(v=>`<polygon class="rg${v===120?' out':''}" points="${ring([v,v,v,v])}"/>`).join('')+[0,1,2,3].map(i=>{const[x,y]=at(i,120);return`<line class="rg" x1="120" y1="95" x2="${x}" y2="${y}"/>`}).join('');
   const dots=s.map((v,i)=>{const[x,y]=at(i,v);return`<circle class="rd" cx="${x}" cy="${y}" r="2.6"/>`}).join('');
   const label=(i,x,y,anchor)=>`<text class="rl" x="${x}" y="${y}" text-anchor="${anchor}">${AB[i]}</text><text class="rv" x="${x}" y="${y+19}" text-anchor="${anchor}">${s[i]??'—'}</text>`;
-  return `<svg class="radar" viewBox="0 0 240 190"><defs><radialGradient id="rf"><stop offset="0" class="c0"/><stop offset="1" class="c1"/></radialGradient></defs>${grid}<polygon class="ra" points="${ring(s)}"/>${dots}${label(0,120,12,'middle')}${label(1,186,88,'start')}${label(2,120,166,'middle')}${label(3,54,88,'end')}</svg>`;
+  return `<svg class="radar" viewBox="18 0 204 190"><defs><radialGradient id="rf"><stop offset="0" class="c0"/><stop offset="1" class="c1"/></radialGradient></defs>${grid}<polygon class="ra" points="${ring(s)}"/>${dots}${label(0,120,12,'middle')}${label(1,186,88,'start')}${label(2,120,166,'middle')}${label(3,54,88,'end')}</svg>`;
 }
 const ABILITY=['統率','武勇','知略','政務','政治','戦闘','智謀','采配','政才','戦才','智才','内政','外政','知能','魅力','教養','野望','野心'];
 const bar=(v,i)=>`<span class="bar"><i style="width:${Math.min(+v||0,120)/1.2}%;background:var(--c${i??0})"></i></span>`;
@@ -448,13 +455,20 @@ function workCard(p,t){
   });
   return `<div class="box work"><h4>${esc(t.name)}<small>${t.year}年</small></h4>${nums.length?`<div class="abl">${nums.join('')}</div>`:''}${items.length?`<div class="items">${items.join('')}</div>`:''}</div>`;
 }
+/* 図の右に、戦法・特性（新生）と兵科の適性（革新）を並べる */
+function summary(p){
+  const r=p.v&&p.v.shinsei, has=x=>x&&x!=='-';
+  const chips=(title,list)=>list.length?`<div class="sk"><small>${title}</small>${list.map(n=>`<span class="chip">${esc(n)}</span>`).join('')}</div>`:'';
+  const apt=['足軽','騎馬','弓','鉄砲','水軍'].map(k=>[k,val(p,'kakushin',k)]).filter(x=>x[1]);
+  const side=chips('戦法',r&&has(r[4])?[r[4]]:[])+chips('特性',r?r.slice(5).filter(has):[])
+    +(apt.length?`<div class="sk"><small>兵科の適性</small><div class="apt">${apt.map(([k,v])=>`<div>${k}<b>${esc(v)}</b></div>`).join('')}</div></div>`:'');
+  if(!p.st&&!side)return '';
+  return `<div class="box summary">${p.st?radar(p.st):''}${side?`<div class="side">${side}</div>`:''}</div>`;
+}
 function gameBody(p){
   if(!hasGame(p))return '<p class="muted">この武将のゲームの情報はありません。</p>';
   const hist=D.titles.map(t=>({t,v:stOf(p,t.slug)})).filter(x=>x.v&&x.v.some(v=>v!=null));
-  const apt=['足軽','騎馬','弓','鉄砲','水軍'].map(k=>[k,val(p,'kakushin',k)]).filter(x=>x[1]);
-  return `${p.st?`<div class="box">${radar(p.st)}</div>`:''}
-  ${skills(p).length?`<div class="box rel">${skills(p).map(n=>`<span class="chip">${esc(n)}</span>`).join('')}</div>`:''}
-  ${apt.length?`<h3>兵科の適性</h3><div class="box"><div class="apt">${apt.map(([k,v])=>`<div>${k}<b>${esc(v)}</b></div>`).join('')}</div></div>`:''}
+  return `${summary(p)}
   ${hist.length?`<h3>作品ごとの能力値（${hist.length}作品）</h3><div class="box"><table><tr><th>作品</th>${AB.map(x=>`<th>${x}</th>`).join('')}</tr>${hist.map(h=>`<tr><td>${esc(h.t.name)}</td>${h.v.map((v,i)=>`<td>${v??'—'}${v==null?'':bar(v,i)}</td>`).join('')}</tr>`).join('')}</table></div>`:''}
   ${p.v?`<h3>作品別の詳細データ</h3>${D.titles.map(t=>workCard(p,t)).join('')}`:''}
   ${p.tk?`<details class="box"><summary>太閤立志伝Vの人物像と技能</summary><table class="kv">${D.taikou.pf.map((n,i)=>`<tr><th>${n}</th><td>${esc(p.tk.pf[i])}</td></tr>`).join('')}</table><div>${D.taikou.sk.map((n,i)=>p.tk.sk[i]?`<span class="tag">${n} ${'★'.repeat(p.tk.sk[i])}</span> `:'').join('')}</div></details>`:''}`;
