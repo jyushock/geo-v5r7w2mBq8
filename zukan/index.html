@@ -441,7 +441,7 @@ function gameBody(p){
   if(!hasGame(p))return '<p class="muted">この武将のゲームの情報はありません。</p>';
   const hist=D.titles.map(t=>({t,v:stOf(p,t.slug)})).filter(x=>x.v&&x.v.some(v=>v!=null));
   const apt=['足軽','騎馬','弓','鉄砲','水軍'].map(k=>[k,val(p,'kakushin',k)]).filter(x=>x[1]);
-  return `${p.st?`<div class="box">${radar(p.st)}<div class="muted" style="text-align:center">${esc(p.stFrom)}の値</div></div>`:''}
+  return `${p.st?`<div class="box">${radar(p.st)}</div>`:''}
   ${skills(p).length?`<div class="box rel">${skills(p).map(n=>`<span class="chip">${esc(n)}</span>`).join('')}</div>`:''}
   ${apt.length?`<h3>兵科の適性</h3><div class="box"><div class="apt">${apt.map(([k,v])=>`<div>${k}<b>${esc(v)}</b></div>`).join('')}</div></div>`:''}
   ${hist.length?`<h3>作品ごとの能力値（${hist.length}作品）</h3><div class="box"><table><tr><th>作品</th>${AB.map(x=>`<th>${x}</th>`).join('')}</tr>${hist.map(h=>`<tr><td>${esc(h.t.name)}</td>${h.v.map((v,i)=>`<td>${v??'—'}${v==null?'':bar(v,i)}</td>`).join('')}</tr>`).join('')}</table></div>`:''}
