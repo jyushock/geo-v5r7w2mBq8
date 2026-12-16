@@ -308,7 +308,7 @@ function vHelp(){
 const total=p=>p.st?p.st.reduce((a,b)=>a+(+b||0),0):0;
 const sortValue=p=>S.sort==='sum'?total(p):+(p.st?.[AB.indexOf(S.sort)])||0;
 const byAbility=()=>S.sort==='sum'||AB.includes(S.sort);
-const sortLabel=()=>S.sort==='sum'?'合計':S.sort;
+const sortLabel=()=>S.sort==='sum'?'能力値':S.sort;
 const store={get(k){try{return JSON.parse(localStorage.getItem('zukan.'+k))||[]}catch(e){return[]}},set(k,v){try{localStorage.setItem('zukan.'+k,JSON.stringify(v))}catch(e){}}};
 const T=s=>D.titles.find(t=>t.slug===s);
 const val=(p,s,l)=>{const r=p.v&&p.v[s];if(!r)return null;const i=T(s).labels.indexOf(l);return i<0?null:r[i]};
@@ -399,7 +399,7 @@ function filtered(){
   if(S.flag==='最近見た')a.sort((x,y)=>recent.indexOf(x.id)-recent.indexOf(y.id));
   return a;
 }
-const row=p=>`<a class="row" href="#b/${p.id}">${mon(p.kamon,p.house||p.n)}<div class="info"><div class="one"><b>${esc(p.n)}</b> <span class="muted">${esc(p.kana)}</span></div><div class="muted one">${esc(p.house)}　${years(p)}</div></div>${byAbility()?`<div class="val">${sortValue(p)||'—'}<small>${sortLabel()}</small></div>`:''}</a>`;
+const row=p=>`<a class="row" href="#b/${p.id}">${mon(p.kamon,p.house||p.n)}<div class="info"><div class="one"><b>${esc(p.n)}</b> <span class="muted">${esc(p.kana)}</span></div><div class="muted one">${esc(p.house)}　${years(p)}</div></div>${byAbility()?`<div class="val"><small>${sortLabel()}</small>${sortValue(p)||'—'}</div>`:''}</a>`;
 const tile=p=>`<a class="tile" href="#b/${p.id}">${mon(p.kamon,p.house||p.n,'mon big')}<div class="one">${esc(p.n)}</div><div class="muted one">${byAbility()?sortLabel()+' '+(sortValue(p)||'—'):esc(p.house)}</div></a>`;
 const more=n=>n>S.limit?`<p style="text-align:center"><button data-more="1">さらに表示（残り${(n-S.limit).toLocaleString()}人）</button></p>`:'';
 function bodyHtml(){
@@ -413,7 +413,7 @@ function vList(){
   const solo=parent===window, kashin=`<a class="btn" href="#k" style="flex:none">${PIC.army}家臣団</a><a class="btn round" href="#d" style="flex:none" title="設定" aria-label="設定">${PIC.gear}</a><a class="btn round" href="#h" style="flex:none" title="ヘルプ" aria-label="ヘルプ">${PIC.help}</a>`;
   return `<div class="top">${solo?`<div class="head"><h1>武将図鑑</h1>${kashin}</div>`:''}
   <div style="display:flex;gap:6px;align-items:center"><input type="search" id="q" style="flex:1;min-width:0" value="${esc(S.q)}" placeholder="名前・読み・別名で探す">${solo?'':kashin}</div>
-  <div class="sels">${sel('house',S.house,[['','すべての家'],...HOUSEN.map(([h,n])=>[h,h+'（'+n+'）'])])}${sel('sort',S.sort,[...(Z?[['sum','合計順'],...AB.map(a=>[a,a+'順']),['kana','読み順']]:[['name','名前順']]),['birth','生年順']])}${sel('view',S.view,[['list','行で表示'],['tile','札で表示'],['table','表で表示']])}</div>
+  <div class="sels">${sel('house',S.house,[['','すべての家'],...HOUSEN.map(([h,n])=>[h,h+'（'+n+'）'])])}${sel('sort',S.sort,[...(Z?[['sum','能力値順'],...AB.map(a=>[a,a+'順']),['kana','読み順']]:[['name','名前順']]),['birth','生年順']])}${sel('view',S.view,[['list','行で表示'],['tile','札で表示'],['table','表で表示']])}</div>
   <div class="seg">${['',...(Z?['肖像あり','記事あり']:[]),'お気に入り','最近見た'].map(f=>`<button data-flag="${f}" class="${S.flag===f?'on':''}">${f||'全員'}</button>`).join('')}</div></div>
   <div class="wrap">${Z?'':`<div style="margin-top:8px">${picker('データを読み込む')}</div>`}<div id="body">${bodyHtml()}</div></div>${S.sort==='kana'&&S.view==='list'?`<div class="kana">${[...'あかさたなはまやらわ'].map(k=>`<button data-jump="${k}">${k}</button>`).join('')}</div>`:''}`;
 }
