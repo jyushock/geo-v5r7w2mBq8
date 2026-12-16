@@ -83,6 +83,14 @@ details summary{cursor:pointer;min-height:32px;display:flex;justify-content:spac
 .apt div{background:var(--p2);border-radius:8px;text-align:center;font-size:11px;padding:3px 0}
 .apt b{display:block;font:700 20px var(--head)}
 .tabs{display:grid;grid-template-columns:1fr 1fr;gap:6px;margin:8px 0}
+/* 能力値のひし形。色は装飾の配色に合わせる */
+svg.radar{max-width:240px}
+.radar .rg{fill:none;stroke:var(--line);stroke-width:.6}.radar .rg.out{fill:var(--p1);stroke-width:1.4}
+.radar .ra{fill:url(#rf);stroke:var(--goldt);stroke-width:2;stroke-linejoin:round}
+.radar .c0{stop-color:#f6d98a;stop-opacity:.9}.radar .c1{stop-color:var(--goldt);stop-opacity:.7}
+.radar .rd{fill:#fff3c4;stroke:var(--goldt);stroke-width:1.2}
+.radar .rl{font-size:11px;fill:var(--sub);letter-spacing:.15em}
+.radar .rv{font:700 20px "Yu Mincho","Hiragino Mincho ProN",serif;fill:var(--ink)}
 /* 年表（年の下に年齢） */
 .tl{border-left:2px solid var(--gold);margin-left:52px;padding-left:12px}
 .tl>div{position:relative;padding:5px 0;min-height:44px}
@@ -421,9 +429,12 @@ function vList(){
 /* ========== ゲームの情報（詳細画面の「ゲーム」タブ） ========== */
 const hasGame=p=>!!(p.st||p.v||p.tk);
 function radar(s){
-  const at=(i,v)=>{const a=Math.PI/2*i-Math.PI/2,r=Math.min(v,120)/120*80;return[150+r*Math.cos(a),100+r*Math.sin(a)].join(',')};
-  return `<svg viewBox="0 0 300 200">${[40,80,120].map(v=>`<polygon points="${[0,1,2,3].map(i=>at(i,v))}" style="fill:none" stroke="#dbd7cb"/>`).join('')}<polygon points="${s.map((v,i)=>at(i,+v||0))}" style="fill:#d8b25f" opacity=".6"/>
-  <text x="150" y="14" text-anchor="middle" font-size="12">統率 ${s[0]??'—'}</text><text x="236" y="104" font-size="12">武勇 ${s[1]??'—'}</text><text x="150" y="196" text-anchor="middle" font-size="12">知略 ${s[2]??'—'}</text><text x="64" y="104" text-anchor="end" font-size="12">政務 ${s[3]??'—'}</text></svg>`;
+  const at=(i,v)=>{const a=Math.PI/2*i-Math.PI/2,r=Math.min(+v||0,120)/120*58;return[+(120+r*Math.cos(a)).toFixed(1),+(95+r*Math.sin(a)).toFixed(1)]};
+  const ring=v=>[0,1,2,3].map(i=>at(i,v[i]).join(',')).join(' ');
+  const grid=[120,80,40].map(v=>`<polygon class="rg${v===120?' out':''}" points="${ring([v,v,v,v])}"/>`).join('')+[0,1,2,3].map(i=>{const[x,y]=at(i,120);return`<line class="rg" x1="120" y1="95" x2="${x}" y2="${y}"/>`}).join('');
+  const dots=s.map((v,i)=>{const[x,y]=at(i,v);return`<circle class="rd" cx="${x}" cy="${y}" r="2.6"/>`}).join('');
+  const label=(i,x,y,anchor)=>`<text class="rl" x="${x}" y="${y}" text-anchor="${anchor}">${AB[i]}</text><text class="rv" x="${x}" y="${y+19}" text-anchor="${anchor}">${s[i]??'—'}</text>`;
+  return `<svg class="radar" viewBox="0 0 240 190"><defs><radialGradient id="rf"><stop offset="0" class="c0"/><stop offset="1" class="c1"/></radialGradient></defs>${grid}<polygon class="ra" points="${ring(s)}"/>${dots}${label(0,120,12,'middle')}${label(1,186,88,'start')}${label(2,120,166,'middle')}${label(3,54,88,'end')}</svg>`;
 }
 const ABILITY=['統率','武勇','知略','政務','政治','戦闘','智謀','采配','政才','戦才','智才','内政','外政','知能','魅力','教養','野望','野心'];
 const bar=(v,i)=>`<span class="bar"><i style="width:${Math.min(+v||0,120)/1.2}%;background:var(--c${i??0})"></i></span>`;
