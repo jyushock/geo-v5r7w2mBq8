@@ -3613,7 +3613,7 @@ function adjustMapForSheet() {
     const h = sheet.getBoundingClientRect().height;
     if (!h) return;
     const mapH = map.getContainer().getBoundingClientRect().height;
-    // シートは下部バーの上に載るので、画面下から隠れる高さはシート自身より base ぶん高い
+    // --sheet-base を持つシートなら、画面下から隠れる高さはシート自身より base ぶん高い
     const covered = h + sheetBaseBottom(sheet);
     // 蓋⇄配布場所を行き来した直後は、相手も画面に入るところまで引く。
     // 収める先はシートに隠れない範囲。padding の bottom にシートの実測高さを渡して、
@@ -3833,14 +3833,14 @@ function isObjSheetOpen() {
 const SWIPE_SLOP = 8;         // タップ／スクロールとドラッグを分ける移動量(px)
 const SWIPE_CLOSE_DIST = 30;  // 下に振り切ったと判定する移動量(px)
 
-/* 開いているときの bottom。下部バーの上に載せるシートだけ 0 でない（CSS の --sheet-base）。
+/* 開いているときの bottom。下部バーの上に載せるときだけ 0 でない（CSS の --sheet-base）。
    引きずり位置と復帰位置をここから決めるので、ベースを変えるときは CSS だけ直せばよい。 */
 function sheetBaseBottom(el) {
     return parseFloat(getComputedStyle(el).getPropertyValue('--sheet-base')) || 0;
 }
 
 function enableSheetSwipeClose(panel, headerEl, onClose, blockSelector) {
-    const baseBottom = sheetBaseBottom(panel);
+    let baseBottom = 0;   // メニューはビューで変わるので、ジェスチャ開始のたびに読む
     let startX = 0, startY = 0;
     let armed = false, dragging = false, swallowClick = false;
     let capturePointerId = null;   // マウス経路のみ。ドラッグ確定時に捕捉するため保持する
@@ -3865,6 +3865,7 @@ function enableSheetSwipeClose(panel, headerEl, onClose, blockSelector) {
         if (blockSelector && target.closest(blockSelector)) return;
         startX = x;
         startY = y;
+        baseBottom = sheetBaseBottom(panel);
         const sc = (headerEl && headerEl.contains(target)) ? null : scrollerAt(target);
         armed = !sc || sc.scrollTop <= 0;
     }
@@ -6366,15 +6367,18 @@ map.on('zoomend', () => { isZooming = false; });
     }
 
     // メインビューへ戻すのは openNearbyPanel 側（メニューを開き直したとき）
-    /* パネルの位置。フッター（検索ボックス・現在地・閉じる）を持つのはメインビューだけで、
-       それが下部バーの代わりを務める。フッターの無いビューでは下部バーを見せたいので、
-       パネルをバーの上に載せる（載せた状態を lifted と呼ぶ）。 */
+    /* パネルの位置。メインビューと下部の入口から開く一覧（都道府県・城主・遺構・武将図鑑）は
+       画面下端から出して下部バーを覆う。設定・お気に入り・同期は下部バーを見せたいので、
+       パネルをバーの上に載せる（載せた状態を lifted と呼ぶ）。
+       下スワイプを戻したときのインラインの bottom が残ると載せ替えが効かないので消す。 */
     function setPanelLifted(on) {
-        document.getElementById('nearby-panel').classList.toggle('lifted', on);
+        const panel = document.getElementById('nearby-panel');
+        panel.style.bottom = '';
+        panel.classList.toggle('lifted', on);
     }
 
     function showLordsView(which) {
-        setPanelLifted(true);
+        setPanelLifted(false);
         document.getElementById('nearby-main-view').style.display = 'none';
         document.getElementById('nearby-settings-view').classList.remove('open');
         document.getElementById('nearby-lords-view').classList.toggle('open', which === 'list');
@@ -6898,7 +6902,7 @@ map.on('zoomend', () => { isZooming = false; });
     }
 
     function showPrefView(which) {
-        setPanelLifted(true);
+        setPanelLifted(false);
         document.getElementById('nearby-main-view').style.display = 'none';
         document.getElementById('nearby-settings-view').classList.remove('open');
         document.getElementById('nearby-pref-view').classList.toggle('open', which === 'list');
@@ -7620,7 +7624,7 @@ map.on('zoomend', () => { isZooming = false; });
     }
 
     function showRemainsView(which) {
-        setPanelLifted(true);
+        setPanelLifted(false);
         document.getElementById('nearby-main-view').style.display = 'none';
         document.getElementById('nearby-settings-view').classList.remove('open');
         document.getElementById('nearby-remains-view').classList.toggle('open', which === 'list');
@@ -8070,7 +8074,7 @@ map.on('zoomend', () => { isZooming = false; });
     function openRemainsHelp() {
         const view = document.getElementById('nearby-remains-help-view');
         if (!view) return;
-        setPanelLifted(true);
+        setPanelLifted(false);
         document.getElementById('nearby-main-view').style.display = 'none';
         document.getElementById('nearby-remains-view').classList.remove('open');
         document.getElementById('nearby-remains-group-view').classList.remove('open');
@@ -9808,7 +9812,7 @@ map.on('zoomend', () => { isZooming = false; });
        index.html で指すとオフライン時に保存分が見つからない（2026-09-12 に本番で確認） */
     const RETAINERS_URL = 'zukan/';
     function showRetainersView() {
-        setPanelLifted(true);
+        setPanelLifted(false);
         document.getElementById('nearby-main-view').style.display = 'none';
         document.getElementById('nearby-settings-view').classList.remove('open');
         document.getElementById('nearby-retainers-view').classList.add('open');

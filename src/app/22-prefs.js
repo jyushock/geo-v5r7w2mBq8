@@ -117,7 +117,7 @@
     }
 
     function showPrefView(which) {
-        setPanelLifted(true);
+        setPanelLifted(false);
         document.getElementById('nearby-main-view').style.display = 'none';
         document.getElementById('nearby-settings-view').classList.remove('open');
         document.getElementById('nearby-pref-view').classList.toggle('open', which === 'list');

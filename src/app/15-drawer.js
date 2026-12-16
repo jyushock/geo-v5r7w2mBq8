@@ -21,14 +21,14 @@
 const SWIPE_SLOP = 8;         // タップ／スクロールとドラッグを分ける移動量(px)
 const SWIPE_CLOSE_DIST = 30;  // 下に振り切ったと判定する移動量(px)
 
-/* 開いているときの bottom。下部バーの上に載せるシートだけ 0 でない（CSS の --sheet-base）。
+/* 開いているときの bottom。下部バーの上に載せるときだけ 0 でない（CSS の --sheet-base）。
    引きずり位置と復帰位置をここから決めるので、ベースを変えるときは CSS だけ直せばよい。 */
 function sheetBaseBottom(el) {
     return parseFloat(getComputedStyle(el).getPropertyValue('--sheet-base')) || 0;
 }
 
 function enableSheetSwipeClose(panel, headerEl, onClose, blockSelector) {
-    const baseBottom = sheetBaseBottom(panel);
+    let baseBottom = 0;   // メニューはビューで変わるので、ジェスチャ開始のたびに読む
     let startX = 0, startY = 0;
     let armed = false, dragging = false, swallowClick = false;
     let capturePointerId = null;   // マウス経路のみ。ドラッグ確定時に捕捉するため保持する
@@ -53,6 +53,7 @@ function enableSheetSwipeClose(panel, headerEl, onClose, blockSelector) {
         if (blockSelector && target.closest(blockSelector)) return;
         startX = x;
         startY = y;
+        baseBottom = sheetBaseBottom(panel);
         const sc = (headerEl && headerEl.contains(target)) ? null : scrollerAt(target);
         armed = !sc || sc.scrollTop <= 0;
     }

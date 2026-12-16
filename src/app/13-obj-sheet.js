@@ -353,7 +353,7 @@ function adjustMapForSheet() {
     const h = sheet.getBoundingClientRect().height;
     if (!h) return;
     const mapH = map.getContainer().getBoundingClientRect().height;
-    // シートは下部バーの上に載るので、画面下から隠れる高さはシート自身より base ぶん高い
+    // --sheet-base を持つシートなら、画面下から隠れる高さはシート自身より base ぶん高い
     const covered = h + sheetBaseBottom(sheet);
     // 蓋⇄配布場所を行き来した直後は、相手も画面に入るところまで引く。
     // 収める先はシートに隠れない範囲。padding の bottom にシートの実測高さを渡して、
