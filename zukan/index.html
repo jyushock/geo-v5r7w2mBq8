@@ -236,8 +236,10 @@ function bodyHtml(){
   return head+`<div class="list">${shown.map(row).join('')}</div>`+more(a.length);
 }
 function vList(){
-  return `<div class="top"><div class="head"><h1>${parent===window?'武将図鑑':''}</h1><a class="btn" href="#k">家臣団</a></div>
-  <input type="search" id="q" style="width:100%" value="${esc(S.q)}" placeholder="名前・読み・別名で探す">
+  /* 地図のメニューの中では見出しを外側が出すので、家臣団のボタンは検索欄の右に置き、行を増やさない */
+  const solo=parent===window, kashin='<a class="btn" href="#k" style="flex:none">家臣団</a>';
+  return `<div class="top">${solo?`<div class="head"><h1>武将図鑑</h1>${kashin}</div>`:''}
+  <div style="display:flex;gap:6px;align-items:center"><input type="search" id="q" style="flex:1;min-width:0" value="${esc(S.q)}" placeholder="名前・読み・別名で探す">${solo?'':kashin}</div>
   <div class="sels">${sel('house',S.house,[['','すべての家'],...HOUSEN.map(([h,n])=>[h,h+'（'+n+'）'])])}${sel('sort',S.sort,[...(Z?[['sum','合計順'],...AB.map(a=>[a,a+'順']),['kana','読み順']]:[['name','名前順']]),['birth','生年順']])}${sel('view',S.view,[['list','行で表示'],['tile','札で表示'],['table','表で表示']])}</div>
   <div class="seg">${['',...(Z?['肖像あり','記事あり']:[]),'お気に入り','最近見た'].map(f=>`<button data-flag="${f}" class="${S.flag===f?'on':''}">${f||'全員'}</button>`).join('')}<a class="btn" href="#d">データ</a></div></div>
   <div class="wrap">${Z?'':`<div class="box" style="margin-top:8px">能力値・記事・肖像を見るには、データファイルを読み込みます。<div style="margin-top:6px">${picker('データを読み込む')}</div></div>`}<div id="body">${bodyHtml()}</div></div>${S.sort==='kana'&&S.view==='list'?`<div class="kana">${[...'あかさたなはまやらわ'].map(k=>`<button data-jump="${k}">${k}</button>`).join('')}</div>`:''}`;
