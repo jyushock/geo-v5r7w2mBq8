@@ -185,7 +185,10 @@ body.deco .tabs{gap:8px}
 body.deco .tabs button{min-height:44px;font-size:15px;letter-spacing:.2em}
 body.deco .seg{gap:4px;padding:2px 0 3px}
 body.deco .seg :is(button,.btn){border-width:7px;padding:0 1px;gap:3px;font-size:13px}
-body.deco .seg .pic{width:13px!important;height:13px!important}
+/* 詳細の名前の行に並べる章の移動ボタン。375px 幅で 6 文字の名前まで 1 行に収める */
+.chaps{display:flex;gap:2px;flex:none}
+.chaps button{min-height:38px;padding:0 5px;font-size:13px}
+body.deco .chaps button{border-width:7px;padding:0}
 
 /* リンクの有無。押すと移れる札は色の面＋太い縁＋右上の矢印、移れない札は点線で平らにする */
 body .fam{position:relative}
@@ -301,13 +304,13 @@ const HELP=[
     '読み順の行表示では、右端のかなを押すとその行へ移ります。']],
   ['武将の詳細',['肖像を押すと全体が出ます。',
     '右上の「W」でウィキペディアが開きます。氏名が同じで、生年か没年が1年差以内の記事がある人にだけ出ます。',
-    '★を押すと、お気に入りに入ります。',
     '解説記事がない武将は、台帳の情報だけを表示します。']],
   ['ゲーム',['ひし形は、能力がそろっている新しい作品の値です。',
     '右の戦法と特性は『信長の野望・新生』、兵科の適性は『信長の野望・革新』の値です。']],
   ['下の操作帯',['左のボタンは、一つ前の画面へ戻ります。戻り先の名前が出ます。',
     '「一覧」は、人から人へ移ったあとに出ます。',
-    '右の矢印は、一覧の並びで前の人・次の人へ移ります。']],
+    '矢印は、一覧の並びで前の人・次の人へ移ります。',
+    '右端の★を押すと、お気に入りに入ります。']],
   ['人物の関係と家系図',['人物の関係は、上が仕えた相手、下が従えた相手です。名前を押すと説明が開きます。',
     '「›」の印がある人は、図鑑の詳細へ移れます。点線の札の人は移れません。'],
     '<div class="kids" style="margin-top:8px"><a class="fam link"><b>移れる人</b></a><div class="fam"><b>移れない人</b></div></div>'],
@@ -372,11 +375,6 @@ const PIC={
   gear:line('M12 15a3 3 0 1 0 0-6 3 3 0 0 0 0 6zM12 2v3M12 19v3M2 12h3M19 12h3M5 5l2 2M17 17l2 2M19 5l-2 2M7 17l-2 2'),
   person:line('M12 11.5a4 4 0 1 0 0-8 4 4 0 0 0 0 8zM4.5 21c.8-4.4 3.8-6.5 7.5-6.5s6.7 2.1 7.5 6.5'),
   game:line('M12 3v4M5 12l7-5 7 5-2 9H7zM9.5 15h5'),
-  sum:line('M6 3h12v18H6zM9 8h6M9 12h6M9 16h4'),
-  life:line('M7 3h10M7 21h10M8 3c0 5 8 6 8 9s-8 4-8 9M16 3c0 5-8 6-8 9'),
-  rel:line('M12 4v5M5 20v-4h14v4M12 9v7'),
-  more:line('M12 21s7-6.2 7-11.5A7 7 0 0 0 5 9.5C5 14.8 12 21 12 21zM12 12a2.5 2.5 0 1 0 0-5 2.5 2.5 0 0 0 0 5z'),
-  read:line('M12 6c-2-2-5-2-8-1v13c3-1 6-1 8 1 2-2 5-2 8-1V5c-3-1-6-1-8 1zM12 6v13'),
   army:line('M6 21V3M6 4h12l-3 4 3 4H6'),
 };
 /* 外部サイトへのリンクのアイコン。Wikipedia は金の輪の中に W */
@@ -548,12 +546,11 @@ function vDetail(p){
   ${rel||ft?`<section id="rel">${rel}${ft}</section>`:''}
   ${g.pl?.length?`<section id="more"><h2>ゆかりの地</h2>${places(g.pl).map(l=>`<div class="box" style="display:flex;gap:8px;align-items:center"><details style="flex:1;min-width:0"><summary style="justify-content:flex-start">${placeBadge(l[0])}<span>${esc(l[1])}<span class="muted">　${esc(pref(l[2]))}</span></span></summary><div>${esc(l[3])}</div><div class="muted">${esc(l[2])}</div></details>${ext('https://www.google.com/maps/search/?api=1&query='+encodeURIComponent(l[1]+' '+l[2]),ICON_MAP,'Googleマップで開く')}</div>`).join('')}</section>`:''}
   ${g.read?.length?`<section id="read"><h2>読み物</h2>${g.read.map(([t,items])=>`<details class="box read"><summary><b>${esc(t)}</b></summary>${items.map(([k,a,b])=>k==='h'?`<h3>${a}</h3>`:k==='q'?`<blockquote><p>${a}</p><cite>${b}</cite></blockquote>`:`<p>${a}</p>`).join('')}</details>`).join('')}</section>`:''}`;
-  return `<div class="top"><div class="head" style="margin:0"><h1 class="one" style="font-size:17px;letter-spacing:0">${esc(p.n)}</h1>${p.u?wiki(p.u):''}<button data-fav="${p.id}" class="round arrow ${fav?'on':''}" title="お気に入り" aria-label="お気に入り" aria-pressed="${fav}">${PIC.star}</button></div>
-  ${game?'':`<div class="seg">${chaps.map(([k,n])=>`<button data-chap="${k}">${PIC[k]}${n}</button>`).join('')}</div>`}</div>
+  return `<div class="top"><div class="head" style="margin:0"><h1 class="one" style="font-size:17px;letter-spacing:0">${esc(p.n)}</h1>${game?'':`<div class="chaps">${chaps.map(([k,n])=>`<button data-chap="${k}">${n}</button>`).join('')}</div>`}${p.u?wiki(p.u):''}</div></div>
   <div class="wrap"><div class="detail"><div class="left"><div class="hero ${p.face?'':'nofc'}"${p.face?' data-zoom="1"':''}>${p.face?`<div class="pt"><img src="${p.face}" alt=""></div>${p.kamon?mon(p.kamon,p.house||p.n,'mon hmon'):''}`:mon(p.kamon,p.house||p.n,'mon huge')}<div class="vname">${esc(p.n)}<small>${esc(p.kana)}</small></div></div></div>
   <div class="right">${hasGame(p)?`<div class="tabs"><button data-tab="person" class="${game?'':'on'}">${PIC.person}人物</button><button data-tab="game" class="${game?'on':''}">${PIC.game}ゲーム</button></div>`:''}
   ${game?gameBody(p):person}</div></div></div>
-  <div class="dock"><button class="grow" data-back="1" title="戻る：${esc(backTo)}">${PIC.back}<span class="back-name">${esc(backTo)}</span></button>${backTo==='一覧'?'':`<a class="btn" href="#" data-home="1">${PIC.list}一覧</a>`}${nav(prev,PIC.prev,'前の武将')}${nav(next,PIC.next,'次の武将')}</div>`;
+  <div class="dock"><button class="grow" data-back="1" title="戻る：${esc(backTo)}">${PIC.back}<span class="back-name">${esc(backTo)}</span></button>${backTo==='一覧'?'':`<a class="btn" href="#" data-home="1">${PIC.list}一覧</a>`}${nav(prev,PIC.prev,'前の武将')}${nav(next,PIC.next,'次の武将')}<button data-fav="${p.id}" class="round arrow ${fav?'on':''}" title="お気に入り" aria-label="お気に入り" aria-pressed="${fav}">${PIC.star}</button></div>`;
 }
 
 /* ========== 家臣団 ========== */
