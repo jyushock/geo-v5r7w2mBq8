@@ -266,7 +266,7 @@ function init(bundle){
       });
       return url;
     };
-    B=Z.busho.map(p=>({...p,face:img(p.face),kamon:img(p.kamon),u:wikiOf(p)}));
+    B=Z.busho.map(p=>({...p,face:img(p.face),kamon:img(p.kamon),u:p.wp||wikiOf(p)}));
   }else{D={titles:[],taikou:{ab:[],sk:[],pf:[]}};B=publicBusho()}
   ID=new Map(B.map(p=>[p.id,p]));NAME=new Map();
   const byName=new Map();
@@ -587,7 +587,7 @@ function vDetail(p){
   ${g.pl?.length?`<section id="more"><h2>ゆかりの地</h2>${places(g.pl).map(l=>`<div class="box plrow"><details style="flex:1;min-width:0"><summary style="justify-content:flex-start">${placeBadge(l[0])}<span>${esc(l[1])}<span class="muted">　${esc(pref(l[2]))}</span></span></summary><div>${esc(l[3])}</div><div class="muted">${esc(l[2])}</div></details>${ext('https://www.google.com/maps/search/?api=1&query='+encodeURIComponent(l[1]+' '+l[2]),ICON_MAP,'Googleマップで開く')}</div>`).join('')}</section>`:''}
   ${g.read?.length?`<section id="read"><h2>読み物</h2>${g.read.map(([t,items])=>`<details class="box read"><summary><b>${esc(t)}</b></summary>${items.map(([k,a,b])=>k==='h'?`<h3>${a}</h3>`:k==='q'?`<blockquote><p>${a}</p><cite>${b}</cite></blockquote>`:`<p>${a}</p>`).join('')}</details>`).join('')}</section>`:''}`;
   return `<div class="top"><div class="head${game?'':' jump'}" style="margin:0"><h1 class="one" style="font-size:17px;letter-spacing:0">${esc(p.n)}</h1>${game?'':`<div class="chaps">${chaps.map(([k,n])=>`<button data-chap="${k}">${n}</button>`).join('')}</div>`}${p.u?wiki(p.u):''}</div></div>
-  <div class="wrap"><div class="detail"><div class="left"><div class="hero ${p.face?'':'nofc'}"${p.face?' data-zoom="1"':''}>${p.face?`<div class="pt"><img src="${p.face}" alt=""></div>`:p.kamon?crest(p.kamon,'huge'):mon(p.kamon,p.house||p.n,'mon huge')}<div class="vname"><div><small>${esc(p.kana)}</small>${esc(p.n)}</div>${p.face&&p.kamon?crest(p.kamon):''}</div></div></div>
+  <div class="wrap"><div class="detail"><div class="left"><div class="hero ${p.face?'':'nofc'}"${p.face?' data-zoom="1"':''}>${p.face?`<div class="pt"><img src="${p.face}" alt=""${p.fit?' style="object-fit:contain"':p.fy?` style="object-position:50% ${p.fy}"`:''}></div>`:p.kamon?crest(p.kamon,'huge'):mon(p.kamon,p.house||p.n,'mon huge')}<div class="vname"><div><small>${esc(p.kana)}</small>${esc(p.n)}</div>${p.face&&p.kamon?crest(p.kamon):''}</div></div></div>
   <div class="right">${hasGame(p)?`<div class="tabs"><button data-tab="person" class="${game?'':'on'}">${PIC.person}人物</button><button data-tab="game" class="${game?'on':''}">${PIC.game}ゲーム</button></div>`:''}
   ${game?gameBody(p):person}</div></div></div>
   <div class="dock"><button data-fav="${p.id}" class="round arrow ${fav?'on':''}" title="お気に入り" aria-label="お気に入り" aria-pressed="${fav}">${PIC.star}</button><button class="grow" data-back="1" title="戻る：${esc(backTo)}">${PIC.back}<span class="back-name">${esc(backTo)}</span></button>${backTo==='一覧'?'':`<a class="btn" href="#" data-home="1">${PIC.list}一覧</a>`}${nav(prev,PIC.prev,'前の武将')}${nav(next,PIC.next,'次の武将')}</div>`;
