@@ -20,6 +20,7 @@ select,input[type=search]{font-size:16px;background:var(--p2);border:1px solid v
 .wrap{max-width:720px;margin:0 auto;padding:0 10px 90px}
 .top{position:sticky;top:0;z-index:10;background:var(--bg);max-width:720px;margin:0 auto;padding:6px 10px;border-bottom:1px solid var(--line)}
 .head{display:flex;align-items:center;gap:6px;margin-bottom:6px}
+.head select{flex:1 1 0}
 .head h1{flex:1;min-width:0;margin:0;font:700 21px var(--head);letter-spacing:.2em;white-space:nowrap}
 .btn{display:inline-flex;align-items:center;border:1px solid var(--line);border-radius:99px;background:var(--p2);min-height:34px;padding:2px 11px;white-space:nowrap}
 .seg{display:flex;gap:6px;overflow-x:auto;scrollbar-width:none;margin-top:6px}.seg>*{flex:none}
@@ -626,10 +627,8 @@ function vKashin(){
   }else{
     body=`${h.ranks.map(r=>{const g=a.filter(p=>p.rank===r).sort(order).map(p=>ID.get(p.id)).filter(x=>x?.face);return g.length?`<div class="pyr"><h3>${esc(r)}</h3><div class="rel">${g.map(x=>`<a href="#b/${x.id}" style="width:56px"><div class="pt" style="height:66px;border-radius:8px"><img src="${x.face}" loading="lazy" alt=""></div><div class="muted one">${esc(x.n)}</div></a>`).join('')}</div></div>`:''}).join('')}`;
   }
-  return `<div class="top"><div class="head"><a class="btn" href="#" data-up="">${PIC.prev}図鑑</a><h1>家臣団</h1>${mon(h.crest,h.name,'mon s')}</div>
-  ${sel('khouse',h.key,D.houses.map(x=>[x.key,x.name]))}
-  <div class="seg">${['当主別','家全体','家系','陣形'].map(v=>`<button data-kv="${v}" class="${S.kv===v?'on':''}">${v}</button>`).join('')}</div>
-  <div class="seg">${[0,...h.years].map(v=>`<button data-kyear="${v}" class="${S.kyear===v?'on':''}">${v||'全期間'}</button>`).join('')}</div></div>
+  return `<div class="top"><div class="head"><a class="btn" href="#" data-up="">${PIC.prev}図鑑</a><h1 style="flex:none">家臣団</h1>${sel('khouse',h.key,D.houses.map(x=>[x.key,x.name]))}${mon(h.crest,h.name,'mon s')}</div>
+  <div class="seg">${['当主別','家全体','家系','陣形'].map(v=>`<button data-kv="${v}" class="${S.kv===v?'on':''}">${v}</button>`).join('')}<i style="width:1px;background:var(--line);margin:4px 2px"></i>${[0,...h.years].map(v=>`<button data-kyear="${v}" class="${S.kyear===v?'on':''}">${v||'全期間'}</button>`).join('')}</div></div>
   <div class="wrap"><div class="muted" style="margin:6px 0">${a.length}人</div>${body}${over?'<p style="text-align:center"><button data-more="1">さらに表示</button></p>':''}</div>`;
 }
 function vOutside(p){
