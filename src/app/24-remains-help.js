@@ -48,7 +48,7 @@
     function openRemainsHelp() {
         const view = document.getElementById('nearby-remains-help-view');
         if (!view) return;
-        setPanelLifted(false);
+        resetPanelBottom();
         document.getElementById('nearby-main-view').style.display = 'none';
         document.getElementById('nearby-remains-view').classList.remove('open');
         document.getElementById('nearby-remains-group-view').classList.remove('open');

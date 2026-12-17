@@ -186,7 +186,7 @@
     }
 
     function showRemainsView(which) {
-        setPanelLifted(false);
+        resetPanelBottom();
         document.getElementById('nearby-main-view').style.display = 'none';
         document.getElementById('nearby-settings-view').classList.remove('open');
         document.getElementById('nearby-remains-view').classList.toggle('open', which === 'list');

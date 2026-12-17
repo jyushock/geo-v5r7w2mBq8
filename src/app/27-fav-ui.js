@@ -8,7 +8,7 @@
     function openFavNamesView() {
         const view = document.getElementById('nearby-fav-names-view');
         if (!view) return;
-        setPanelLifted(true);
+        resetPanelBottom();
         document.getElementById('nearby-settings-view').classList.remove('open');
         view.classList.add('open');
         renderFavNameList();
@@ -168,7 +168,7 @@
        枠を8つに増やしたとき、絞り込みのチップが3〜4段になって一覧が下がるのを避けるために分けた。
        favState.kind が二段目で見ている枠（'all' か番号）。 */
     function showFavPanelView(id) {
-        setPanelLifted(true);
+        resetPanelBottom();
         document.getElementById('nearby-main-view').style.display = 'none';
         document.getElementById('nearby-settings-view').classList.remove('open');
         ['nearby-fav-groups-view', 'nearby-fav-view'].forEach(v => {
@@ -194,12 +194,6 @@
         if (!document.getElementById('nearby-fav-groups-view')) { openFavSlotView('all'); return; }
         showFavPanelView('nearby-fav-groups-view');
         renderFavGroups();
-    }
-    function closeFavGroupsView() {
-        setPanelLifted(false);
-        const el = document.getElementById('nearby-fav-groups-view');
-        if (el) el.classList.remove('open');
-        document.getElementById('nearby-main-view').style.display = '';
     }
     const FAV_GROUP_STAR = '<svg width="16" height="16" viewBox="0 0 24 24" fill="#fff" aria-hidden="true"><path d="M12 2.5l2.9 6.1 6.6.8-4.9 4.6 1.3 6.6L12 17.3 6.1 20.6l1.3-6.6-4.9-4.6 6.6-.8z"/></svg>';
     const FAV_GROUP_CHEV = '<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="#bbb" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="9 6 15 12 9 18"/></svg>';
@@ -257,7 +251,7 @@
             renderFavGroups();
             return;
         }
-        setPanelLifted(false);
+        resetPanelBottom();
         document.getElementById('nearby-main-view').style.display = '';
     }
 

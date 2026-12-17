@@ -197,7 +197,7 @@
             });
         }
         // メインビューに戻す（フッターがあるので下部バーの位置まで下ろす）
-        setPanelLifted(false);
+        resetPanelBottom();
         document.getElementById('nearby-main-view').style.display = '';
         document.getElementById('nearby-settings-view').classList.remove('open');
         document.getElementById('nearby-lords-view').classList.remove('open');
@@ -254,7 +254,7 @@
         else closeNearby();
     }
     function openSettingsView() {
-        setPanelLifted(true);
+        resetPanelBottom();
         renderObjFilterUI();
         renderFavNameList();
         renderFavNameDots();
@@ -265,10 +265,5 @@
         syncRefreshDeviceCount();
         document.getElementById('nearby-main-view').style.display = 'none';
         document.getElementById('nearby-settings-view').classList.add('open');
-    }
-    function closeSettingsView() {
-        setPanelLifted(false);
-        document.getElementById('nearby-main-view').style.display = '';
-        document.getElementById('nearby-settings-view').classList.remove('open');
     }
 

@@ -1264,7 +1264,7 @@
         .sync-txt { font-size: 13px; color: #333; line-height: 1.5; }
         .sync-txt small { display: block; font-size: 11px; color: #999; margin-top: 2px; }
         #nearby-sync-add-view, #nearby-sync-devices-view { display: none; flex-direction: column;
-            min-height: 0; height: calc(100svh - 104px); max-height: 100%; }
+            min-height: 0; height: calc(100svh - 52px); max-height: 100%; }
         #nearby-sync-add-view.open, #nearby-sync-devices-view.open { display: flex; }
         .qr-wrap { display: flex; flex-direction: column; align-items: center; padding: 10px 16px 2px; }
         .qr-box { width: 200px; height: 200px; background: #fff; border: 1px solid #eee; border-radius: 10px;
@@ -1286,16 +1286,16 @@
         .fxp-btn.danger { background: #fdeceb; color: #C62828; font-weight: 600; }
         /* お気に入り一覧ビュー（メニューパネル内の第10ビュー）。城主・都道府県・遺構と同じ枠組み */
         #nearby-fav-view { display: none; flex-direction: column; min-height: 0;
-                           height: calc(100svh - 104px); max-height: 100%; }
+                           height: calc(100svh - 52px); max-height: 100%; }
         #nearby-fav-view.open { display: flex; }
         /* 一覧の一段目（枠の一覧）。行は .nearby-item に枠の色の丸と件数と「›」を置く。
            高さは中身なり（行が少ないのに画面いっぱいまで伸びないように）。最大は二段目と同じ */
         #nearby-fav-groups-view { display: none; flex-direction: column; min-height: 0;
-                                  max-height: min(100%, calc(100svh - 104px)); }
+                                  max-height: min(100%, calc(100svh - 52px)); }
         #nearby-fav-groups-view.open { display: flex; }
         /* 枠の名前の編集ビュー。高さは一覧と同じに固定する（中身が8行だけでも、パネルが途中で切れて見えないように） */
         #nearby-fav-names-view { display: none; flex-direction: column; min-height: 0; touch-action: none;
-                                 height: calc(100svh - 104px); max-height: 100%; }
+                                 height: calc(100svh - 52px); max-height: 100%; }
         #nearby-fav-names-view.open { display: flex; }
         /* 設定の入口ボタン。左に枠の色の点、右に文言 */
         .fav-names-entry { justify-content: space-between; padding: 0 14px; }
@@ -1331,7 +1331,7 @@
            形式は TSV だけにしてある（CSV・JSON も仕様は受けるが、選ばせる意味が無い）。
            版1.1 で role/stay/day/priority が削除されたので、出発地・滞在時間・優先度は聞かない。 */
         #nearby-fav-export-view { display: none; flex-direction: column; min-height: 0;
-                                  height: calc(100svh - 104px); max-height: 100%; }
+                                  height: calc(100svh - 52px); max-height: 100%; }
         #nearby-fav-export-view.open { display: flex; }
         /* 家臣団ビュー（メニューパネル内の第12ビュー）。高さは城主・お気に入りと同じ。
            中身は zukan/index.html（武将図鑑）を iframe で出す。iframe の中のスクロールは
@@ -1509,15 +1509,8 @@
         }
 
         /* ハーフモーダル */
-        /* メインビュー（周辺検索メニュー）と、下部の入口から開く一覧（都道府県・城主・遺構・
-           武将図鑑）は画面下端まで下ろしてバーを覆う。設定・お気に入り・同期は
-           下部バーの上に載せ、バーが見えるようにする（lifted）。 */
+        /* 下部の入口から開く画面はすべて、画面下端まで下ろして下部バーを覆う */
         #nearby-panel.open { bottom: 0; }
-        #nearby-panel.lifted { --sheet-base: 52px; }
-        #nearby-panel.open.lifted {
-            bottom: var(--sheet-base);
-            max-height: calc(100svh - var(--sheet-base) - 52px);
-        }
         #bottom-bar.panel-open { box-shadow: none; }
         #nearby-panel {
             position: fixed;
@@ -1528,7 +1521,6 @@
             box-shadow: 0 -4px 16px rgba(0,0,0,0.15);
             z-index: 300;
             transition: bottom 0.3s ease;
-            --sheet-base: 0px;
             max-height: calc(100svh - 52px);
             display: flex;
             flex-direction: column;
@@ -1979,11 +1971,9 @@
 
     <!-- 表示設定ビュー -->
     <div id="nearby-settings-view">
-        <div style="display:flex;align-items:center;padding:12px 16px 8px;gap:8px;flex-shrink:0;">
-            <button id="settings-back-btn" aria-label="戻る" data-on-click="closeSettingsView">
-                <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><polyline points="15 18 9 12 15 6"/></svg>
-            </button>
-            <span style="font-size:14px;font-weight:bold;color:#333;">設定</span>
+        <div class="lords-head">
+            <div class="lords-head-title">設定</div>
+            <button class="lords-iconbtn" data-on-click="closeNearby" title="閉じる" style="font-size:17px;">×</button>
         </div>
         <div id="settings-scroll">
         <!-- ここでの出し入れは地図だけでなく、検索・周辺検索・都道府県から探す・城主から探すの
@@ -2330,9 +2320,6 @@
          （案は mock/fav8-preview.html の 1.）。行は app.js の renderFavGroups が作る -->
     <div id="nearby-fav-groups-view">
         <div class="lords-head">
-            <button class="lords-iconbtn" data-on-click="closeFavGroupsView" title="メニューへ戻る">
-                <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><polyline points="15 18 9 12 15 6"/></svg>
-            </button>
             <div class="lords-head-title">お気に入り</div>
             <button class="lords-iconbtn" data-on-click="closeNearby" title="閉じる" style="font-size:17px;">×</button>
         </div>
@@ -2390,9 +2377,6 @@
          iframe は初めて開いたときに app.js が作る（openRetainersView） -->
     <div id="nearby-retainers-view">
         <div class="lords-head">
-            <button class="lords-iconbtn" data-on-click="closeRetainersView" title="メニューへ戻る">
-                <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><polyline points="15 18 9 12 15 6"/></svg>
-            </button>
             <div class="lords-head-title">武将図鑑</div>
             <button class="lords-iconbtn" data-on-click="closeNearby" title="閉じる" style="font-size:17px;">×</button>
         </div>

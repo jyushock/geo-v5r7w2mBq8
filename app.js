@@ -473,7 +473,7 @@
     }
 
     function showSyncView(id) {
-        setPanelLifted(true);
+        resetPanelBottom();
         document.getElementById('nearby-main-view').style.display = 'none';
         document.getElementById('nearby-settings-view').classList.remove('open');
         document.getElementById(id).classList.add('open');
@@ -6192,7 +6192,7 @@ map.on('zoomend', () => { isZooming = false; });
             });
         }
         // メインビューに戻す（フッターがあるので下部バーの位置まで下ろす）
-        setPanelLifted(false);
+        resetPanelBottom();
         document.getElementById('nearby-main-view').style.display = '';
         document.getElementById('nearby-settings-view').classList.remove('open');
         document.getElementById('nearby-lords-view').classList.remove('open');
@@ -6249,7 +6249,7 @@ map.on('zoomend', () => { isZooming = false; });
         else closeNearby();
     }
     function openSettingsView() {
-        setPanelLifted(true);
+        resetPanelBottom();
         renderObjFilterUI();
         renderFavNameList();
         renderFavNameDots();
@@ -6260,11 +6260,6 @@ map.on('zoomend', () => { isZooming = false; });
         syncRefreshDeviceCount();
         document.getElementById('nearby-main-view').style.display = 'none';
         document.getElementById('nearby-settings-view').classList.add('open');
-    }
-    function closeSettingsView() {
-        setPanelLifted(false);
-        document.getElementById('nearby-main-view').style.display = '';
-        document.getElementById('nearby-settings-view').classList.remove('open');
     }
 
     // ══ 城主から探す ═══════════════════════════════════════════════════
@@ -6367,18 +6362,14 @@ map.on('zoomend', () => { isZooming = false; });
     }
 
     // メインビューへ戻すのは openNearbyPanel 側（メニューを開き直したとき）
-    /* パネルの位置。メインビューと下部の入口から開く一覧（都道府県・城主・遺構・武将図鑑）は
-       画面下端から出して下部バーを覆う。設定・お気に入り・同期は下部バーを見せたいので、
-       パネルをバーの上に載せる（載せた状態を lifted と呼ぶ）。
-       下スワイプを戻したときのインラインの bottom が残ると載せ替えが効かないので消す。 */
-    function setPanelLifted(on) {
-        const panel = document.getElementById('nearby-panel');
-        panel.style.bottom = '';
-        panel.classList.toggle('lifted', on);
+    /* パネルの位置。どの画面も画面下端から出して下部バーを覆う。
+       下スワイプを戻したときのインラインの bottom が残らないよう、画面を替えるたびに消す。 */
+    function resetPanelBottom() {
+        document.getElementById('nearby-panel').style.bottom = '';
     }
 
     function showLordsView(which) {
-        setPanelLifted(false);
+        resetPanelBottom();
         document.getElementById('nearby-main-view').style.display = 'none';
         document.getElementById('nearby-settings-view').classList.remove('open');
         document.getElementById('nearby-lords-view').classList.toggle('open', which === 'list');
@@ -6902,7 +6893,7 @@ map.on('zoomend', () => { isZooming = false; });
     }
 
     function showPrefView(which) {
-        setPanelLifted(false);
+        resetPanelBottom();
         document.getElementById('nearby-main-view').style.display = 'none';
         document.getElementById('nearby-settings-view').classList.remove('open');
         document.getElementById('nearby-pref-view').classList.toggle('open', which === 'list');
@@ -7624,7 +7615,7 @@ map.on('zoomend', () => { isZooming = false; });
     }
 
     function showRemainsView(which) {
-        setPanelLifted(false);
+        resetPanelBottom();
         document.getElementById('nearby-main-view').style.display = 'none';
         document.getElementById('nearby-settings-view').classList.remove('open');
         document.getElementById('nearby-remains-view').classList.toggle('open', which === 'list');
@@ -8074,7 +8065,7 @@ map.on('zoomend', () => { isZooming = false; });
     function openRemainsHelp() {
         const view = document.getElementById('nearby-remains-help-view');
         if (!view) return;
-        setPanelLifted(false);
+        resetPanelBottom();
         document.getElementById('nearby-main-view').style.display = 'none';
         document.getElementById('nearby-remains-view').classList.remove('open');
         document.getElementById('nearby-remains-group-view').classList.remove('open');
@@ -9548,7 +9539,7 @@ map.on('zoomend', () => { isZooming = false; });
     function openFavNamesView() {
         const view = document.getElementById('nearby-fav-names-view');
         if (!view) return;
-        setPanelLifted(true);
+        resetPanelBottom();
         document.getElementById('nearby-settings-view').classList.remove('open');
         view.classList.add('open');
         renderFavNameList();
@@ -9708,7 +9699,7 @@ map.on('zoomend', () => { isZooming = false; });
        枠を8つに増やしたとき、絞り込みのチップが3〜4段になって一覧が下がるのを避けるために分けた。
        favState.kind が二段目で見ている枠（'all' か番号）。 */
     function showFavPanelView(id) {
-        setPanelLifted(true);
+        resetPanelBottom();
         document.getElementById('nearby-main-view').style.display = 'none';
         document.getElementById('nearby-settings-view').classList.remove('open');
         ['nearby-fav-groups-view', 'nearby-fav-view'].forEach(v => {
@@ -9734,12 +9725,6 @@ map.on('zoomend', () => { isZooming = false; });
         if (!document.getElementById('nearby-fav-groups-view')) { openFavSlotView('all'); return; }
         showFavPanelView('nearby-fav-groups-view');
         renderFavGroups();
-    }
-    function closeFavGroupsView() {
-        setPanelLifted(false);
-        const el = document.getElementById('nearby-fav-groups-view');
-        if (el) el.classList.remove('open');
-        document.getElementById('nearby-main-view').style.display = '';
     }
     const FAV_GROUP_STAR = '<svg width="16" height="16" viewBox="0 0 24 24" fill="#fff" aria-hidden="true"><path d="M12 2.5l2.9 6.1 6.6.8-4.9 4.6 1.3 6.6L12 17.3 6.1 20.6l1.3-6.6-4.9-4.6 6.6-.8z"/></svg>';
     const FAV_GROUP_CHEV = '<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="#bbb" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="9 6 15 12 9 18"/></svg>';
@@ -9797,7 +9782,7 @@ map.on('zoomend', () => { isZooming = false; });
             renderFavGroups();
             return;
         }
-        setPanelLifted(false);
+        resetPanelBottom();
         document.getElementById('nearby-main-view').style.display = '';
     }
 
@@ -9812,7 +9797,7 @@ map.on('zoomend', () => { isZooming = false; });
        index.html で指すとオフライン時に保存分が見つからない（2026-09-12 に本番で確認） */
     const RETAINERS_URL = 'zukan/';
     function showRetainersView() {
-        setPanelLifted(false);
+        resetPanelBottom();
         document.getElementById('nearby-main-view').style.display = 'none';
         document.getElementById('nearby-settings-view').classList.remove('open');
         document.getElementById('nearby-retainers-view').classList.add('open');
@@ -9827,11 +9812,6 @@ map.on('zoomend', () => { isZooming = false; });
             wrap.appendChild(frame);
         }
         showRetainersView();
-    }
-    function closeRetainersView() {
-        setPanelLifted(false);
-        document.getElementById('nearby-retainers-view').classList.remove('open');
-        document.getElementById('nearby-main-view').style.display = '';
     }
 
     /* 一覧に出す行。searchIndex（到着済みデータ）から、マークが付いていて表示中のものを拾う。
@@ -10227,7 +10207,7 @@ map.on('zoomend', () => { isZooming = false; });
     }
 
     function showFavExportView() {
-        setPanelLifted(true);
+        resetPanelBottom();
         document.getElementById('nearby-main-view').style.display = 'none';
         document.getElementById('nearby-fav-view').classList.remove('open');
         document.getElementById('nearby-fav-export-view').classList.add('open');
@@ -10243,7 +10223,7 @@ map.on('zoomend', () => { isZooming = false; });
         document.getElementById('nearby-fav-export-view').classList.remove('open');
         // 書き出しを開いている間に枠の名前を全部消すと、戻る先が無くなる
         if (!favActiveSlots().length) {
-            setPanelLifted(false);
+            resetPanelBottom();
             document.getElementById('nearby-main-view').style.display = '';
             return;
         }

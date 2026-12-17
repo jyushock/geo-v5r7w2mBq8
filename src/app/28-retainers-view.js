@@ -9,7 +9,7 @@
        index.html で指すとオフライン時に保存分が見つからない（2026-09-12 に本番で確認） */
     const RETAINERS_URL = 'zukan/';
     function showRetainersView() {
-        setPanelLifted(false);
+        resetPanelBottom();
         document.getElementById('nearby-main-view').style.display = 'none';
         document.getElementById('nearby-settings-view').classList.remove('open');
         document.getElementById('nearby-retainers-view').classList.add('open');
@@ -24,11 +24,6 @@
             wrap.appendChild(frame);
         }
         showRetainersView();
-    }
-    function closeRetainersView() {
-        setPanelLifted(false);
-        document.getElementById('nearby-retainers-view').classList.remove('open');
-        document.getElementById('nearby-main-view').style.display = '';
     }
 
     /* 一覧に出す行。searchIndex（到着済みデータ）から、マークが付いていて表示中のものを拾う。

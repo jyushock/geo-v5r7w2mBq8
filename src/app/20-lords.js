@@ -98,18 +98,14 @@
     }
 
     // メインビューへ戻すのは openNearbyPanel 側（メニューを開き直したとき）
-    /* パネルの位置。メインビューと下部の入口から開く一覧（都道府県・城主・遺構・武将図鑑）は
-       画面下端から出して下部バーを覆う。設定・お気に入り・同期は下部バーを見せたいので、
-       パネルをバーの上に載せる（載せた状態を lifted と呼ぶ）。
-       下スワイプを戻したときのインラインの bottom が残ると載せ替えが効かないので消す。 */
-    function setPanelLifted(on) {
-        const panel = document.getElementById('nearby-panel');
-        panel.style.bottom = '';
-        panel.classList.toggle('lifted', on);
+    /* パネルの位置。どの画面も画面下端から出して下部バーを覆う。
+       下スワイプを戻したときのインラインの bottom が残らないよう、画面を替えるたびに消す。 */
+    function resetPanelBottom() {
+        document.getElementById('nearby-panel').style.bottom = '';
     }
 
     function showLordsView(which) {
-        setPanelLifted(false);
+        resetPanelBottom();
         document.getElementById('nearby-main-view').style.display = 'none';
         document.getElementById('nearby-settings-view').classList.remove('open');
         document.getElementById('nearby-lords-view').classList.toggle('open', which === 'list');

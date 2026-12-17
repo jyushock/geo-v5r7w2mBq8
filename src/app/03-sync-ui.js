@@ -54,7 +54,7 @@
     }
 
     function showSyncView(id) {
-        setPanelLifted(true);
+        resetPanelBottom();
         document.getElementById('nearby-main-view').style.display = 'none';
         document.getElementById('nearby-settings-view').classList.remove('open');
         document.getElementById(id).classList.add('open');

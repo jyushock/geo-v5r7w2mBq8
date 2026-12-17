@@ -293,7 +293,7 @@
     }
 
     function showFavExportView() {
-        setPanelLifted(true);
+        resetPanelBottom();
         document.getElementById('nearby-main-view').style.display = 'none';
         document.getElementById('nearby-fav-view').classList.remove('open');
         document.getElementById('nearby-fav-export-view').classList.add('open');
@@ -309,7 +309,7 @@
         document.getElementById('nearby-fav-export-view').classList.remove('open');
         // 書き出しを開いている間に枠の名前を全部消すと、戻る先が無くなる
         if (!favActiveSlots().length) {
-            setPanelLifted(false);
+            resetPanelBottom();
             document.getElementById('nearby-main-view').style.display = '';
             return;
         }
