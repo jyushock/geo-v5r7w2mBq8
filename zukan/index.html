@@ -239,8 +239,8 @@ const AB=['統率','武勇','知略','政務'];
 let Z=null, D={titles:[],taikou:{ab:[],sk:[],pf:[]},houses:[]}, B=[], R=[], ID=new Map(), NAME=new Map(), HOUSEN=[];
 const tight=n=>String(n??'').replace(/\s+/g,'');
 /* 家臣団の氏名は「馬場 信春 / 馬場 信房」のように別名を「/」でつなぐ。図鑑の武将につなぐときは、名のそれぞれを照合する */
-const forms=n=>[...new Set(String(n??'').split('/').map(tight).filter(Boolean))];
-const pick=(m,n)=>{for(const k of forms(n)){const v=m.get(k);if(v!==undefined)return v}};
+const nameForms=n=>[...new Set(String(n??'').split('/').map(tight).filter(Boolean))];
+const pick=(m,n)=>{for(const k of nameForms(n)){const v=m.get(k);if(v!==undefined)return v}};
 const crestUrl=img=>img?'../retainers/'+img:null;
 function publicBusho(){
   const seen=new Map(), houseName=new Map(DATA.houses.map(h=>[h.key,h.name]));
@@ -260,10 +260,10 @@ function init(bundle){
     D={titles:Z.titles,taikou:Z.taikou};
     /* Wikipedia は、氏名が同じで生年か没年が1年差以内の記事にだけつなぐ（同名の別人を避ける） */
     const same=new Map();
-    DATA.people.forEach(q=>forms(q.n).forEach(k=>(same.get(k)||same.set(k,[]).get(k)).push(q)));
+    DATA.people.forEach(q=>nameForms(q.n).forEach(k=>(same.get(k)||same.set(k,[]).get(k)).push(q)));
     const wikiOf=p=>{
       let url=null,best=Infinity;
-      forms(p.n).flatMap(k=>same.get(k)||[]).forEach(q=>{
+      nameForms(p.n).flatMap(k=>same.get(k)||[]).forEach(q=>{
         const d=['b','d'].filter(k=>p[k]&&q[k]).map(k=>Math.abs(p[k]-q[k]));
         const sum=d.reduce((a,b)=>a+b,0);
         if(d.length&&Math.min(...d)<=1&&sum<best){best=sum;url=q.u}
