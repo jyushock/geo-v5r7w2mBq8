@@ -460,6 +460,13 @@ function setLook(k){
 }
 document.body.className='deco '+currentLook();
 const ICON_MAP='<svg viewBox="0 0 24 24" aria-hidden="true"><defs><clipPath id="pin"><path d="M12 1.5c-4.4 0-8 3.5-8 7.9 0 5.7 6.6 8.6 7.3 13.1.1.7 1.3.7 1.4 0 .7-4.5 7.3-7.4 7.3-13.1 0-4.4-3.6-7.9-8-7.9z"/></clipPath></defs><g clip-path="url(#pin)"><path style="fill:#4285f4" d="M0 0h24v24H0z"/><path style="fill:#ea4335" d="M0 0h13L0 13z"/><path style="fill:#fbbc04" d="M0 13l8-7 4 5-8 8z"/><path style="fill:#34a853" d="M4 19L20 3v21H4z"/></g><circle cx="12" cy="9.4" r="2.8" style="fill:#fff"/></svg>';
+/* ゆかりの地の城は、地図の城へ飛ぶ印を添える。地図のページの中（iframe）で開いているときだけで、
+   地図側の城データと名前・住所が合うと決まった行にだけ出す（parent.zukanCastleLink。違う城へ飛ばないよう決まらなければ出さない） */
+const castleBtn=(l,who)=>{
+  if(parent===window||placeKind(l[0])!==0||typeof parent.zukanCastleLink!=='function')return'';
+  let k;try{k=parent.zukanCastleLink(l[1],l[2])}catch{return''}
+  return k?`<a class="ico" href="#" data-castle="${k.i}" data-who="${esc(who)}" title="地図でこの城を開く" aria-label="地図でこの城を開く" style="background:${k.color};border-color:${k.color}"><img src="../castle.png" alt="" style="width:22px;height:22px;object-fit:contain;filter:brightness(0) invert(1)"></a>`:'';
+};
 const ext=(href,icon,label)=>`<a class="ico" href="${href}" target="_blank" rel="noopener" title="${label}" aria-label="${label}">${icon}</a>`;
 
 /* ========== 図鑑（上に検索、下に一覧） ========== */
@@ -588,7 +595,7 @@ function vDetail(p){
   <h2>基本データ</h2><div class="box"><table class="kv">${base.map(r=>`<tr><th>${esc(r[0])}</th><td>${esc(r[1])}</td></tr>`).join('')}</table></div></section>
   ${events.length?`<section id="life"><h2>年表と合戦</h2><div class="box tlbox"><div class="tl">${events.map(e=>`<div><b>${esc(e.y)}${age(e.y)}</b>${e.h}</div>`).join('')}</div></div></section>`:''}
   ${rel||ft?`<section id="rel">${rel}${ft}</section>`:''}
-  ${g.pl?.length?`<section id="more"><h2>ゆかりの地</h2>${places(g.pl).map(l=>`<div class="box plrow"><details style="flex:1;min-width:0"><summary style="justify-content:flex-start">${placeBadge(l[0])}<span>${esc(l[1])}<span class="muted">　${esc(pref(l[2]))}</span></span></summary><div>${esc(l[3])}</div><div class="muted">${esc(l[2])}</div></details>${ext('https://www.google.com/maps/search/?api=1&query='+encodeURIComponent(l[1]+' '+l[2]),ICON_MAP,'Googleマップで開く')}</div>`).join('')}</section>`:''}
+  ${g.pl?.length?`<section id="more"><h2>ゆかりの地</h2>${places(g.pl).map(l=>`<div class="box plrow"><details style="flex:1;min-width:0"><summary style="justify-content:flex-start">${placeBadge(l[0])}<span>${esc(l[1])}<span class="muted">　${esc(pref(l[2]))}</span></span></summary><div>${esc(l[3])}</div><div class="muted">${esc(l[2])}</div></details>${castleBtn(l,p.n)}${ext('https://www.google.com/maps/search/?api=1&query='+encodeURIComponent(l[1]+' '+l[2]),ICON_MAP,'Googleマップで開く')}</div>`).join('')}</section>`:''}
   ${g.read?.length?`<section id="read"><h2>読み物</h2>${g.read.map(([t,items])=>`<details class="box read"><summary><b>${esc(t)}</b></summary>${items.map(([k,a,b])=>k==='h'?`<h3>${a}</h3>`:k==='q'?`<blockquote><p>${a}</p><cite>${b}</cite></blockquote>`:`<p>${a}</p>`).join('')}</details>`).join('')}</section>`:''}`;
   return `<div class="top"><div class="head${game?'':' jump'}" style="margin:0"><h1 class="one" style="font-size:17px;letter-spacing:0">${esc(p.n)}</h1>${game?'':`<div class="chaps">${chaps.map(([k,n])=>`<button data-chap="${k}">${n}</button>`).join('')}</div>`}${p.u?wiki(p.u):''}</div></div>
   <div class="wrap"><div class="detail"><div class="left"><div class="hero ${p.face?'':'nofc'}"${p.face?' data-zoom="1"':''}>${p.face?`<div class="pt"><img src="${p.face}" alt=""${p.fit?' style="object-fit:contain"':p.fy?` style="object-position:50% ${p.fy}"`:''}></div>`:p.kamon?crest(p.kamon,'huge'):mon(p.kamon,p.house||p.n,'mon huge')}<div class="vname"><div><small>${esc(p.kana)}</small>${esc(p.n)}</div>${p.face&&p.kamon?crest(p.kamon):''}</div></div></div>
@@ -707,6 +714,7 @@ document.addEventListener('click',e=>{
   const c=k=>e.target.closest(`[data-${k}]`);let x;
   if(x=e.target.closest('.zoom'))return void x.remove();
   if(x=c('zoom'))return void document.body.insertAdjacentHTML('beforeend',`<div class="zoom"><img src="${x.querySelector('img').src}" alt=""></div>`);
+  if(x=c('castle'))return void(e.preventDefault(),parent.zukanJumpToCastle(+x.dataset.castle,x.dataset.who));
   if(x=c('go'))return go(x.dataset.go);
   if(x=c('chap'))return toChap(x.dataset.chap);
   if(c('back'))return goBack();
