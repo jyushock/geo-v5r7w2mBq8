@@ -238,6 +238,8 @@ const AB=['統率','武勇','知略','政務'];
    能力値・記事・肖像を含むデータは、利用者がファイルから読み込み、この端末の IndexedDB に置く */
 let Z=null, D={titles:[],taikou:{ab:[],sk:[],pf:[]},houses:[]}, B=[], R=[], ID=new Map(), NAME=new Map(), HOUSEN=[];
 const tight=n=>String(n??'').replace(/\s+/g,'');
+/* 家臣団の氏名は「馬場 信春 / 馬場 信房」のように別名を「/」でつなぐ。図鑑の武将につなぐときは最初の名だけを使う */
+const main=n=>tight(String(n??'').split('/')[0]);
 const crestUrl=img=>img?'../retainers/'+img:null;
 function publicBusho(){
   const seen=new Map(), houseName=new Map(DATA.houses.map(h=>[h.key,h.name]));
@@ -257,10 +259,10 @@ function init(bundle){
     D={titles:Z.titles,taikou:Z.taikou};
     /* Wikipedia は、氏名が同じで生年か没年が1年差以内の記事にだけつなぐ（同名の別人を避ける） */
     const same=new Map();
-    DATA.people.forEach(q=>{const k=tight(q.n);(same.get(k)||same.set(k,[]).get(k)).push(q)});
+    DATA.people.forEach(q=>{const k=main(q.n);(same.get(k)||same.set(k,[]).get(k)).push(q)});
     const wikiOf=p=>{
       let url=null,best=Infinity;
-      (same.get(tight(p.n))||[]).forEach(q=>{
+      (same.get(main(p.n))||[]).forEach(q=>{
         const d=['b','d'].filter(k=>p[k]&&q[k]).map(k=>Math.abs(p[k]-q[k]));
         const sum=d.reduce((a,b)=>a+b,0);
         if(d.length&&Math.min(...d)<=1&&sum<best){best=sum;url=q.u}
@@ -273,9 +275,9 @@ function init(bundle){
   const byName=new Map();
   B.forEach(p=>{const k=nosp(p.n);if(!NAME.has(k))NAME.set(k,p);if(!byName.has(tight(p.n)))byName.set(tight(p.n),p.id)});
   R=DATA.people.map((p,i)=>({i,h:p.house,n:p.n,t:p.t,b:p.b,d:p.d,rank:p.rank,par:p.parent,lords:p.lords.map(l=>l.t),kuni:p.kuni,
-    father:p.father,children:p.children,crest:crestUrl(p.crest?.img),u:p.u,id:byName.get(tight(p.n))}));
+    father:p.father,children:p.children,crest:crestUrl(p.crest?.img),u:p.u,id:byName.get(main(p.n))}));
   D.houses=DATA.houses.map(h=>({key:h.key,name:h.name,crest:crestUrl(h.crestImg),ranks:h.ranks,
-    lords:h.lords.map(l=>{const n=l.n.split(' / ')[0];return{t:l.t,n,from:l.from,id:byName.get(tight(n))}}),years:h.years.map(y=>y.y).filter(Boolean)}));
+    lords:h.lords.map(l=>{const n=l.n.split(' / ')[0];return{t:l.t,n,from:l.from,id:byName.get(main(n))}}),years:h.years.map(y=>y.y).filter(Boolean)}));
   const m={};B.forEach(p=>p.house&&(m[p.house]=(m[p.house]||0)+1));HOUSEN=Object.entries(m).sort((a,b)=>b[1]-a[1]);
   Object.assign(S,{sort:Z?'sum':'birth',flag:'',house:'',limit:80,work:''});
 }
