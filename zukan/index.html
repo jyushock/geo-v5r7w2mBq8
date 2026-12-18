@@ -45,7 +45,7 @@ h3{font-size:13.5px;margin:10px 0 4px}
 .abl{display:grid;grid-auto-flow:column;grid-auto-columns:minmax(0,1fr);gap:3px}
 .abl div{background:var(--p2);border-radius:8px;text-align:center;font-size:11px;color:var(--sub);padding:2px 0}
 .abl b{display:block;font:700 17px var(--head);color:var(--ink)}
-.work h4{margin:0 0 4px;font:700 14px var(--head);display:flex;justify-content:space-between}.work h4 small{font:400 11px sans-serif;color:var(--sub)}
+.gw>summary{display:grid;grid-template-columns:1.5fr repeat(4,1fr);gap:4px;align-items:center;padding:5px 0;cursor:pointer;list-style:none;border-bottom:1px solid var(--line)}.gw>summary::-webkit-details-marker{display:none}.gw>summary::before{content:'▸';position:absolute;margin-left:-10px;color:var(--sub);font-size:10px}.gw[open]>summary::before{content:'▾'}.gwn{font:700 13px var(--head)}.gwn small{display:block;font:400 10px sans-serif;color:var(--sub)}.gwv{text-align:center;font:700 14px var(--head)}.gwl{display:grid;grid-template-columns:1.5fr repeat(4,1fr);gap:4px}.gwl .gwv{font:400 11px sans-serif;color:var(--sub)}.gwb{padding:6px 0 8px 8px}
 .items{display:flex;flex-wrap:wrap;gap:4px;margin-top:6px}
 .grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(96px,1fr));gap:8px;margin-top:8px}
 .tile{text-align:center;font-size:12.5px;min-width:0}
@@ -519,15 +519,21 @@ const ABILITY=['統率','武勇','知略','政務','政治','戦闘','智謀','�
 const bar=(v,i)=>`<span class="bar"><i style="width:${Math.min(+v||0,120)/1.2}%;background:var(--c${i??0})"></i></span>`;
 /* 異説の姿（女性版の上杉謙信など）は、同じ作品の本人の後ろに並べる */
 const forms=(p,t)=>[{p,name:t.name},...(p.alt||[]).filter(a=>a.t===t.slug).map(a=>({p:{v:{[a.t]:a.v}},name:`${t.name}（${a.label}・${a.name}）`}))];
-function workCard(p,t,name){
+/* 表の4値に採った項目名（別名があっても、実際に値を採ったものだけ） */
+const SLOTS=[['統率','采配'],['武勇','戦闘','戦才'],['知略','智謀','智才'],['政務','政治','政才','内政']];
+const usedLabels=(p,t)=>SLOTS.map(l=>l.find(x=>val(p,t.slug,x)!=null)).filter(Boolean);
+/* 1作品の行。4値は行に、表にない項目は開いた中に出す */
+function workRow(p,t,name){
   const r=p.v&&p.v[t.slug];if(!r)return '';
-  const nums=[], items=[];
+  const st=stOf(p,t.slug)||[null,null,null,null], skip=usedLabels(p,t), nums=[], items=[];
   t.labels.forEach((l,i)=>{
-    const v=r[i];if(v==null||v===''||v==='-')return;
+    const v=r[i];if(v==null||v===''||v==='-'||skip.includes(l))return;
     if(ABILITY.includes(l)&&typeof v==='number')nums.push(`<div>${esc(l)}<b>${v}</b></div>`);
     else items.push(`<span class="tag">${esc(l)} ${esc(v)}</span>`);
   });
-  return `<div class="box work"><h4>${esc(name)}<small>${t.year}年</small></h4>${nums.length?`<div class="abl">${nums.join('')}</div>`:''}${items.length?`<div class="items">${items.join('')}</div>`:''}</div>`;
+  const raw=t.scale!==1&&skip.length?`<div class="muted" style="font-size:11px;margin-top:4px">原表記 ${skip.map(l=>esc(l)+esc(val(p,t.slug,l))).join('・')}（表は${t.scale}倍）</div>`:'';
+  const body=(nums.length?`<div class="abl">${nums.join('')}</div>`:'')+(items.length?`<div class="items">${items.join('')}</div>`:'')+raw;
+  return `<details class="gw"><summary><span class="gwn">${esc(name)}<small>${t.year}</small></span>${st.map((v,i)=>`<span class="gwv">${v??'—'}${v==null?'':bar(v,i)}</span>`).join('')}</summary><div class="gwb">${body||'<span class="muted">この作品は他の項目がありません。</span>'}</div></details>`;
 }
 /* 図の右に、戦法・特性（新生）と兵科の適性（革新）を並べる */
 function summary(p){
@@ -541,10 +547,9 @@ function summary(p){
 }
 function gameBody(p){
   if(!hasGame(p))return '<p class="muted">この武将のゲームの情報はありません。</p>';
-  const hist=D.titles.flatMap(t=>forms(p,t).map(f=>({name:f.name,v:stOf(f.p,t.slug)}))).filter(x=>x.v&&x.v.some(v=>v!=null));
+  const rows=[...D.titles].reverse().flatMap(t=>forms(p,t).map(f=>workRow(f.p,t,f.name))).join('');
   return `${summary(p)}
-  ${hist.length?`<h3>作品ごとの能力値（${D.titles.filter(t=>p.v?.[t.slug]).length}作品）</h3><div class="box"><table><tr><th>作品</th>${AB.map(x=>`<th>${x}</th>`).join('')}</tr>${hist.map(h=>`<tr><td>${esc(h.name)}</td>${h.v.map((v,i)=>`<td>${v??'—'}${v==null?'':bar(v,i)}</td>`).join('')}</tr>`).join('')}</table></div>`:''}
-  ${p.v?`<h3>作品別の詳細データ</h3>${D.titles.flatMap(t=>forms(p,t).map(f=>workCard(f.p,t,f.name))).join('')}`:''}
+  ${p.v?`<h3>作品ごとのゲームデータ（${D.titles.filter(t=>p.v[t.slug]).length}作品）</h3><div class="box"><div class="gwl"><span></span>${AB.map(x=>`<span class="gwv">${x}</span>`).join('')}</div>${rows}<div class="muted" style="font-size:11px;margin-top:4px">作品の行を押すと、他の項目が開きます。</div></div>`:''}
   ${p.tk?`<details class="box"><summary>太閤立志伝Vの人物像と技能</summary><table class="kv">${D.taikou.pf.map((n,i)=>`<tr><th>${n}</th><td>${esc(p.tk.pf[i])}</td></tr>`).join('')}</table><div>${D.taikou.sk.map((n,i)=>p.tk.sk[i]?`<span class="tag">${n} ${'★'.repeat(p.tk.sk[i])}</span> `:'').join('')}</div></details>`:''}`;
 }
 /* ========== 詳細 ========== */
