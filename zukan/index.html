@@ -24,6 +24,7 @@ select,input[type=search]{font-size:16px;background:var(--p2);border:1px solid v
 .head h1{flex:1;min-width:0;margin:0;font:700 21px var(--head);letter-spacing:.2em;white-space:nowrap}
 .btn{display:inline-flex;align-items:center;border:1px solid var(--line);border-radius:99px;background:var(--p2);min-height:34px;padding:2px 11px;white-space:nowrap}
 .seg{display:flex;gap:6px;overflow-x:auto;scrollbar-width:none;margin-top:6px}.seg>*{flex:none}
+.sortw{display:flex;gap:4px;min-width:0}.sortw select{flex:1}.rev{flex:none;width:38px;min-height:38px;border:1px solid var(--line);border-radius:10px;padding:0;font-size:16px}
 .sels{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:6px;margin-top:6px}
 h2{font:700 15.5px var(--head);color:var(--goldt);margin:20px 0 8px;display:flex;align-items:center;gap:6px}
 h2::after{content:"";flex:1;height:1px;background:linear-gradient(90deg,var(--line),transparent)}
@@ -470,7 +471,7 @@ const castleBtn=(l,who)=>{
 const ext=(href,icon,label)=>`<a class="ico" href="${href}" target="_blank" rel="noopener" title="${label}" aria-label="${label}">${icon}</a>`;
 
 /* ========== 図鑑（上に検索、下に一覧） ========== */
-const S={tab:'person',q:'',house:'',sort:'sum',flag:'',view:'list',limit:80,kv:'当主別',kyear:0,khouse:'takeda',chap:null};
+const S={tab:'person',q:'',house:'',sort:'sum',rev:false,flag:'',view:'list',limit:80,kv:'当主別',kyear:0,khouse:'takeda',chap:null};
 function filtered(){
   const q=nosp(S.q), fav=store.get('fav'), recent=store.get('recent');
   const a=B.filter(p=>{
@@ -483,6 +484,7 @@ function filtered(){
     return true;
   });
   a.sort(byAbility()?(x,y)=>sortValue(y)-sortValue(x):S.sort==='birth'?(x,y)=>(x.b||9999)-(y.b||9999):S.sort==='name'?(x,y)=>x.n.localeCompare(y.n,'ja'):(x,y)=>(x.kana||'ん').localeCompare(y.kana||'ん','ja'));
+  if(S.rev)a.reverse();   // 逆順（並びのボタン）。「最近見た」は新しい順が基本なので別扱い
   if(S.flag==='最近見た')a.sort((x,y)=>recent.indexOf(x.id)-recent.indexOf(y.id));
   return a;
 }
@@ -500,9 +502,9 @@ function vList(){
   const solo=parent===window, kashin=`<a class="btn" href="#k" style="flex:none">${PIC.army}家臣団</a><a class="btn round" href="#d" style="flex:none" title="設定" aria-label="設定">${PIC.gear}</a><a class="btn round" href="#h" style="flex:none" title="ヘルプ" aria-label="ヘルプ">${PIC.help}</a>`;
   return `<div class="top">${solo?`<div class="head"><h1>武将図鑑</h1>${kashin}</div>`:''}
   <div style="display:flex;gap:6px;align-items:center"><input type="search" id="q" style="flex:1;min-width:0" value="${esc(S.q)}" placeholder="名前・読み・別名で探す">${solo?'':kashin}</div>
-  <div class="sels">${sel('house',S.house,[['','すべての家'],...HOUSEN.map(([h,n])=>[h,h+'（'+n+'）'])])}${sel('sort',S.sort,[...(Z?[['sum','能力値順'],...AB.map(a=>[a,a+'順']),['kana','読み順']]:[['name','名前順']]),['birth','生年順']])}${sel('view',S.view,[['list','行で表示'],['tile','札で表示'],['table','表で表示']])}</div>
+  <div class="sels">${sel('house',S.house,[['','すべての家'],...HOUSEN.map(([h,n])=>[h,h+'（'+n+'）'])])}<div class="sortw">${sel('sort',S.sort,[...(Z?[['sum','能力値順'],...AB.map(a=>[a,a+'順']),['kana','読み順']]:[['name','名前順']]),['birth','生年順']])}<button class="rev${S.rev?' on':''}" data-rev="1" title="並びを逆にする" aria-label="並びを逆にする" aria-pressed="${S.rev}">${S.rev?'↑':'↓'}</button></div>${sel('view',S.view,[['list','行で表示'],['tile','札で表示'],['table','表で表示']])}</div>
   <div class="seg">${['',...(Z?['肖像あり','記事あり']:[]),'お気に入り','最近見た'].map(f=>`<button data-flag="${f}" class="${S.flag===f?'on':''}">${f||'全員'}</button>`).join('')}</div></div>
-  <div class="wrap">${Z?'':`<div style="margin-top:8px">${picker('データを読み込む')}</div>`}<div id="body">${bodyHtml()}</div></div>${S.sort==='kana'&&S.view==='list'?`<div class="kana">${[...'あかさたなはまやらわ'].map(k=>`<button data-jump="${k}">${k}</button>`).join('')}</div>`:''}`;
+  <div class="wrap">${Z?'':`<div style="margin-top:8px">${picker('データを読み込む')}</div>`}<div id="body">${bodyHtml()}</div></div>${S.sort==='kana'&&S.view==='list'&&!S.rev?`<div class="kana">${[...'あかさたなはまやらわ'].map(k=>`<button data-jump="${k}">${k}</button>`).join('')}</div>`:''}`;
 }
 
 /* ========== ゲームの情報（詳細画面の「ゲーム」タブ） ========== */
@@ -720,6 +722,7 @@ document.addEventListener('click',e=>{
   if(x=e.target.closest('.zoom'))return void x.remove();
   if(x=c('zoom'))return void document.body.insertAdjacentHTML('beforeend',`<div class="zoom"><img src="${x.querySelector('img').src}" alt=""></div>`);
   if(x=c('castle'))return void(e.preventDefault(),parent.zukanJumpToCastle(+x.dataset.castle,x.dataset.who));
+  if(c('rev')){S.rev=!S.rev;S.limit=80;return redraw()}
   if(x=c('go'))return go(x.dataset.go);
   if(x=c('chap'))return toChap(x.dataset.chap);
   if(c('back'))return goBack();
