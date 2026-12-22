@@ -466,7 +466,7 @@ const ICON_MAP='<svg viewBox="0 0 24 24" aria-hidden="true"><defs><clipPath id="
 const castleBtn=(l,who)=>{
   if(parent===window||placeKind(l[0])!==0||typeof parent.zukanCastleLink!=='function')return'';
   let k;try{k=parent.zukanCastleLink(l[1],l[2])}catch{return''}
-  return k?`<a class="ico" href="#" data-castle="${k.i}" data-who="${esc(who)}" title="地図でこの城を開く" aria-label="地図でこの城を開く" style="background:${k.color};border-color:${k.color}"><img src="../castle.png" alt="" style="width:22px;height:22px;object-fit:contain;filter:brightness(0) invert(1)"></a>`:'';
+  return k?`<a class="ico" href="#" data-castle="${k.i}" data-who="${esc(who)}" title="地図でこの城を開く" aria-label="地図でこの城を開く" style="background:${k.color};border-color:${k.color}"><img src="../castle.png" alt="" style="flex:none;width:36px;height:36px;max-width:none;object-fit:contain;filter:brightness(0) invert(1)"></a>`:'';
 };
 const ext=(href,icon,label)=>`<a class="ico" href="${href}" target="_blank" rel="noopener" title="${label}" aria-label="${label}">${icon}</a>`;
 
