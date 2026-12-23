@@ -271,15 +271,19 @@ function init(bundle){
       });
       return url;
     };
-    B=Z.busho.map(p=>({...p,face:img(p.face),kamon:img(p.kamon),u:p.wp||wikiOf(p)}));
+    B=Z.busho.map(p=>({...p,face:img(p.face),kamon:img(p.kamon),u:p.wp||(p.wt?'https://ja.wikipedia.org/wiki/'+encodeURIComponent(p.wt):wikiOf(p))}));
   }else{D={titles:[],taikou:{ab:[],sk:[],pf:[]}};B=publicBusho()}
   ID=new Map(B.map(p=>[p.id,p]));NAME=new Map();
+  /* 二重登録をまとめた人は、前の番号（お気に入り・履歴・リンク）でも引けるようにする */
+  Object.entries(Z?.moved||{}).forEach(([old,id])=>{if(ID.has(id))ID.set(+old,ID.get(id))});
+  /* 家臣団の人は、データファイルが記事名ごとに図鑑の番号を持っていればそれを使う（いない人は null）。無ければ氏名で引く */
+  const linkOf=p=>Z?.ret&&p.t in Z.ret?Z.ret[p.t]??undefined:pick(byName,p.n);
   const byName=new Map();
   B.forEach(p=>{const k=nosp(p.n);if(!NAME.has(k))NAME.set(k,p);if(!byName.has(tight(p.n)))byName.set(tight(p.n),p.id)});
   R=DATA.people.map((p,i)=>({i,h:p.house,n:p.n,t:p.t,b:p.b,d:p.d,rank:p.rank,par:p.parent,lords:p.lords.map(l=>l.t),kuni:p.kuni,
-    father:p.father,children:p.children,crest:crestUrl(p.crest?.img),u:p.u,id:pick(byName,p.n)}));
+    father:p.father,children:p.children,crest:crestUrl(p.crest?.img),u:p.u,id:linkOf(p)}));
   D.houses=DATA.houses.map(h=>({key:h.key,name:h.name,crest:crestUrl(h.crestImg),ranks:h.ranks,
-    lords:h.lords.map(l=>{const n=l.n.split(' / ')[0];return{t:l.t,n,from:l.from,id:pick(byName,l.n)}}),years:h.years.map(y=>y.y).filter(Boolean)}));
+    lords:h.lords.map(l=>{const n=l.n.split(' / ')[0];return{t:l.t,n,from:l.from,id:linkOf(l)}}),years:h.years.map(y=>y.y).filter(Boolean)}));
   const m={};B.forEach(p=>p.house&&(m[p.house]=(m[p.house]||0)+1));HOUSEN=Object.entries(m).sort((a,b)=>b[1]-a[1]);
   Object.assign(S,{sort:Z?'sum':'birth',flag:'',house:'',limit:80,work:''});
 }
@@ -556,8 +560,10 @@ function gameBody(p){
 }
 /* ========== 詳細 ========== */
 const short=n=>String(n).replace(/\(.*?\)|（.*?）/g,'');
+/* 名前から武将を引く。別名と同名の人の区別はデータファイルを作るときに済ませてあり（Z.ret がある）、番号が無い人はつながない */
+const who=(id,name)=>id!=null?ID.get(id):Z?.ret?undefined:NAME.get(nosp(name));
 function card(name,note,id,cls=''){
-  const p=id!=null?ID.get(id):NAME.get(nosp(name));
+  const p=who(id,name);
   const inner=`<b>${esc(short(name))}</b>${note?`<span>${esc(note)}</span>`:''}`;
   return p?`<a class="fam link ${cls}" href="#b/${p.id}">${inner}</a>`:`<div class="fam ${cls}">${inner}</div>`;
 }
@@ -567,7 +573,7 @@ function relations(p){
   const rel=(p.pg?.rel||[]).filter(r=>r[0]!=='foe'&&!FOE.test(r[2])&&!(p.pg.ft&&r[0]==='kin'&&FAMILY.test(r[2])));
   if(!rel.length)return '';
   const g=k=>rel.filter(r=>r[0]===k);
-  const block=(title,list,cls)=>list.length?`<div class="lv ${cls}"><div class="lvh">${title}</div>${list.map(r=>{const q=NAME.get(nosp(r[1]));return`<details class="fam${q?' has-link':''}"><summary><b>${esc(short(r[1]))}</b><span>${esc(r[2])}</span></summary><p>${esc(r[3])}</p>${q?`<a href="#b/${q.id}">この人を図鑑で見る ›</a>`:''}</details>`}).join('')}</div>`:'';
+  const block=(title,list,cls)=>list.length?`<div class="lv ${cls}"><div class="lvh">${title}</div>${list.map(r=>{const q=who(r[4],r[1]);return`<details class="fam${q?' has-link':''}"><summary><b>${esc(short(r[1]))}</b><span>${esc(r[2])}</span></summary><p>${esc(r[3])}</p>${q?`<a href="#b/${q.id}">この人を図鑑で見る ›</a>`:''}</details>`}).join('')}</div>`:'';
   const lord=g('lord'), vassal=g('vassal'), side=rel.filter(r=>r[0]!=='lord'&&r[0]!=='vassal');
   return `<h2>人物の関係</h2><div class="box">
   ${block('主君',lord,'lord')}${lord.length?'<div class="vline"></div>':''}<div class="me">${esc(p.n)}</div>${vassal.length?'<div class="vline"></div>':''}${block('家臣',vassal,'vassal')}${side.length?'<div style="height:12px"></div>':''}${block('味方・仲間など',side,'ally')}</div>`;
